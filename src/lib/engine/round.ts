@@ -1,0 +1,152 @@
+import { type Card, DECK, type Suit, VALUE, beats, sameFace, strictChoices } from './cards.ts'
+import { CONFIG } from './config.ts'
+import { type Rng, shuffle } from './rng.ts'
+
+/** 0 is the human, 1 the opponent. */
+export type Player = 0 | 1
+export const other = (p: Player): Player => (p === 0 ? 1 : 0)
+
+export interface Trick {
+  leader: Player
+  winner: Player
+  /** Lead card first. */
+  cards: [Card, Card]
+}
+export type RoundEnd = 'target' | 'lastTrick' | 'closeFailed'
+export interface RoundResult {
+  winner: Player
+  points: number
+  reason: RoundEnd
+}
+export interface Round {
+  hands: [Card[], Card[]]
+  /** Face-down cards, the next one to be drawn first. */
+  stock: Card[]
+  /** The open card under the stock, always drawn last. */
+  trumpCard: Card | null
+  trump: Suit
+  turn: Player
+  /** The card that was led, while the other player still has to answer. */
+  lead: Card | null
+  tricks: Trick[]
+  marriages: { player: Player; suit: Suit; points: number }[]
+  closed: { by: Player; otherScore: number; otherTricks: number } | null
+  result: RoundResult | null
+}
+
+export function dealFrom(deck: readonly Card[], forehand: Player): Round {
+  const hands: [Card[], Card[]] = [[], []]
+  hands[forehand] = deck.slice(0, 5)
+  hands[other(forehand)] = deck.slice(5, 10)
+  const trumpCard = deck[10]
+  return {
+    hands,
+    stock: deck.slice(11),
+    trumpCard,
+    trump: trumpCard.suit,
+    turn: forehand,
+    lead: null,
+    tricks: [],
+    marriages: [],
+    closed: null,
+    result: null,
+  }
+}
+
+export const deal = (rng: Rng, forehand: Player): Round => dealFrom(shuffle(rng, DECK), forehand)
+
+export const tricksWon = (r: Round, p: Player) => r.tricks.filter((t) => t.winner === p).length
+
+/** Marriages only count once the player has taken a trick. */
+export function score(r: Round, p: Player): number {
+  const own = r.tricks.filter((t) => t.winner === p)
+  if (!own.length) return 0
+  const cards = own.flatMap((t) => t.cards).reduce((sum, c) => sum + VALUE[c.rank], 0)
+  return cards + r.marriages.filter((m) => m.player === p).reduce((sum, m) => sum + m.points, 0)
+}
+
+export const stockSize = (r: Round) => r.stock.length + (r.trumpCard ? 1 : 0)
+export const isStrict = (r: Round) => r.closed !== null || stockSize(r) === 0
+export const isLeading = (r: Round, p: Player) => !r.result && r.turn === p && !r.lead
+
+const stockUsable = (r: Round, p: Player) => isLeading(r, p) && !r.closed && stockSize(r) >= CONFIG.minStock
+
+export function legalCards(r: Round, p: Player): Card[] {
+  if (r.result || r.turn !== p) return []
+  return r.lead && isStrict(r) ? strictChoices(r.hands[p], r.lead, r.trump) : r.hands[p]
+}
+
+export const canClose = stockUsable
+
+export const canSwapJack = (r: Round, p: Player) => stockUsable(r, p) && jackOf(r, p) !== undefined
+const jackOf = (r: Round, p: Player) => r.hands[p].find((c) => sameFace(c, { suit: r.trump, rank: 'J' }))
+
+/** Points for leading this card together with its partner, or 0. */
+export function marriageValue(r: Round, p: Player, card: Card): number {
+  if (!isLeading(r, p) || (card.rank !== 'K' && card.rank !== 'Q')) return 0
+  const partner = { suit: card.suit, rank: card.rank === 'K' ? 'Q' : 'K' } as const
+  if (!r.hands[p].some((c) => sameFace(c, partner))) return 0
+  return card.suit === r.trump ? 40 : 20
+}
+
+// The functions below change the round in place. step() in run.ts hands them a copy.
+
+export function close(r: Round, p: Player) {
+  if (!canClose(r, p)) throw new Error('close not allowed')
+  r.closed = { by: p, otherScore: score(r, other(p)), otherTricks: tricksWon(r, other(p)) }
+}
+
+export function swapJack(r: Round, p: Player) {
+  const jack = canSwapJack(r, p) && jackOf(r, p)
+  if (!jack) throw new Error('jack swap not allowed')
+  r.hands[p][r.hands[p].indexOf(jack)] = r.trumpCard!
+  r.trumpCard = jack
+}
+
+export function play(r: Round, p: Player, cardId: number) {
+  const card = legalCards(r, p).find((c) => c.id === cardId)
+  if (!card) throw new Error('card not allowed')
+  const marriage = marriageValue(r, p, card)
+  r.hands[p] = r.hands[p].filter((c) => c !== card)
+
+  if (!r.lead) {
+    if (marriage) r.marriages.push({ player: p, suit: card.suit, points: marriage })
+    r.lead = card
+    r.turn = other(p)
+    if (marriage && score(r, p) >= CONFIG.target) finish(r, p, 'target')
+    return
+  }
+
+  const leader = other(p)
+  const winner = beats(card, r.lead, r.trump) ? p : leader
+  r.tricks.push({ leader, winner, cards: [r.lead, card] })
+  r.lead = null
+  r.turn = winner
+  if (score(r, winner) >= CONFIG.target) return finish(r, winner, 'target')
+  if (!r.closed) draw(r, winner)
+  if (!r.hands[0].length) {
+    if (r.closed) finish(r, other(r.closed.by), 'closeFailed')
+    else finish(r, winner, 'lastTrick')
+  }
+}
+
+function draw(r: Round, winner: Player) {
+  for (const p of [winner, other(winner)]) {
+    const card = r.stock.shift() ?? r.trumpCard
+    if (!card) return
+    if (card === r.trumpCard) r.trumpCard = null
+    r.hands[p].push(card)
+  }
+}
+
+function finish(r: Round, winner: Player, reason: RoundEnd) {
+  r.result = { winner, points: roundPoints(r, winner, reason), reason }
+}
+
+function roundPoints(r: Round, winner: Player, reason: RoundEnd): number {
+  if (r.closed && r.closed.by !== winner) return r.closed.otherTricks ? 2 : 3
+  if (reason === 'lastTrick') return 1
+  const loserScore = r.closed ? r.closed.otherScore : score(r, other(winner))
+  const loserTricks = r.closed ? r.closed.otherTricks : tricksWon(r, other(winner))
+  return loserScore >= CONFIG.schneider ? 1 : loserTricks ? 2 : 3
+}
