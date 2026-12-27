@@ -32,6 +32,10 @@ export interface Round {
   marriages: { player: Player; suit: Suit; points: number }[]
   closed: { by: Player; otherScore: number; otherTricks: number } | null
   result: RoundResult | null
+  /** Ids of stock cards the human has peeked at. */
+  peeked: number[]
+  /** The card that vanished when the ace came out. Null until then, which also means the ace is still available. */
+  sleeve: Card | null
 }
 
 export function dealFrom(deck: readonly Card[], forehand: Player): Round {
@@ -50,12 +54,17 @@ export function dealFrom(deck: readonly Card[], forehand: Player): Round {
     marriages: [],
     closed: null,
     result: null,
+    peeked: [],
+    sleeve: null,
   }
 }
 
 export const deal = (rng: Rng, forehand: Player): Round => dealFrom(shuffle(rng, DECK), forehand)
 
 export const tricksWon = (r: Round, p: Player) => r.tricks.filter((t) => t.winner === p).length
+
+/** Everything that has hit the table, an unanswered lead included. */
+export const playedCards = (r: Round): Card[] => [...r.tricks.flatMap((t) => t.cards), ...(r.lead ? [r.lead] : [])]
 
 /** Marriages only count once the player has taken a trick. */
 export function score(r: Round, p: Player): number {
