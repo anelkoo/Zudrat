@@ -90,6 +90,15 @@ export const canClose = stockUsable
 export const canSwapJack = (r: Round, p: Player) => stockUsable(r, p) && jackOf(r, p) !== undefined
 const jackOf = (r: Round, p: Player) => r.hands[p].find((c) => sameFace(c, { suit: r.trump, rank: 'J' }))
 
+const pointsAgainst = (otherScore: number, otherTricks: number) => (otherScore >= CONFIG.schneider ? 1 : otherTricks ? 2 : 3)
+const failPoints = (otherTricks: number) => (otherTricks ? 2 : 3)
+
+/** What closing now would win or lose, in game points. */
+export function closePreview(r: Round, p: Player) {
+  const tricks = tricksWon(r, other(p))
+  return { win: pointsAgainst(score(r, other(p)), tricks), lose: failPoints(tricks) }
+}
+
 /** Points for leading this card together with its partner, or 0. */
 export function marriageValue(r: Round, p: Player, card: Card): number {
   if (!isLeading(r, p) || (card.rank !== 'K' && card.rank !== 'Q')) return 0
@@ -153,9 +162,10 @@ function finish(r: Round, winner: Player, reason: RoundEnd) {
 }
 
 function roundPoints(r: Round, winner: Player, reason: RoundEnd): number {
-  if (r.closed && r.closed.by !== winner) return r.closed.otherTricks ? 2 : 3
+  if (r.closed) {
+    const { by, otherScore, otherTricks } = r.closed
+    return by === winner ? pointsAgainst(otherScore, otherTricks) : failPoints(otherTricks)
+  }
   if (reason === 'lastTrick') return 1
-  const loserScore = r.closed ? r.closed.otherScore : score(r, other(winner))
-  const loserTricks = r.closed ? r.closed.otherTricks : tricksWon(r, other(winner))
-  return loserScore >= CONFIG.schneider ? 1 : loserTricks ? 2 : 3
+  return pointsAgainst(score(r, other(winner)), tricksWon(r, other(winner)))
 }

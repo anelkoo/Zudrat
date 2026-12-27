@@ -1,0 +1,71 @@
+:root {
+  --paper: #fbf4e3;
+  --ink: #2a1a10;
+  --muted: #d6c3a5;
+  --gold: #e9b949;
+  --warn: #ff8a6b;
+  --danger: #a3231b;
+  --cloth: #a63a2e;
+  --wood: #3a2213;
+  --suit-red: #b3261e;
+  --suit-black: #1d1512;
+  --display: Rockwell, 'Roboto Slab', 'Bookman Old Style', Georgia, serif;
+  font: 16px/1.5 system-ui, sans-serif;
+  color: var(--paper);
+  background: #21130a;
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+body {
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+#app {
+  max-width: 560px;
+  margin: 0 auto;
+  padding-top: env(safe-area-inset-top);
+  background:
+    repeating-linear-gradient(91deg, #0002 0 2px, transparent 2px 38px, #0003 38px 39px, transparent 39px 90px), var(--wood);
+}
+button {
+  min-height: 48px;
+  padding: 8px 20px;
+  border: 1px solid #ffffff38;
+  border-radius: 12px;
+  font: 600 16px/1.2 system-ui, sans-serif;
+  color: var(--paper);
+  background: #5d3a22;
+  cursor: pointer;
+}
+button:active:not(:disabled) {
+  filter: brightness(0.85);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+button.primary {
+  background: var(--gold);
+  color: var(--ink);
+  border-color: transparent;
+}
+:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
