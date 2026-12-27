@@ -12,5 +12,6 @@ export const dialect: Texts['quotes'] = {
   m40: ['An Vierzga!'],
   wins: ['So spüt ma des.', 'Zoin, bittschen.'],
   loses: ['Glick ghobt.', 'Des gibt’s jo ned.'],
+  drunk: ['Hicks! Prost, Spezi!'],
   caught: ['Ausse mit dir!'],
 }

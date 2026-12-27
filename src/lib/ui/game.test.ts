@@ -9,7 +9,7 @@ afterEach(() => void vi.useRealTimers())
 test('a whole run plays through, and closing at any point continues the same way', () => {
   const states: Run[] = []
   const game = new Game(newRun(11), { onChange: (run) => states.push(run) })
-  for (let i = 0; i < 2000 && !game.run.over; i++) {
+  for (let i = 0; i < 4000 && !game.run.over; i++) {
     if (game.run.round.result && !game.shown) game.act({ type: 'next' })
     else if (game.myTurn) game.act({ type: 'play', card: game.legal[0].id })
     else vi.advanceTimersByTime(100)

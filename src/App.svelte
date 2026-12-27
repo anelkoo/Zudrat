@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { matchWinner, newRun, stakeOf } from './lib/engine/run.ts'
+  import { matchWinner, startRun } from './lib/engine/run.ts'
   import { type Run } from './lib/engine/run.ts'
   import { euro, languageOf, textsFor } from './lib/i18n/index.ts'
   import { claimWindow } from './lib/storage/lock.ts'
@@ -9,6 +9,7 @@
   import { type Slots, openSlots } from './lib/storage/slots.ts'
   import { Game, type GameEvent } from './lib/ui/game.svelte.ts'
   import { playSound } from './lib/ui/sound.ts'
+  import Shop from './lib/ui/Shop.svelte'
   import Table from './lib/ui/Table.svelte'
   import Tutorial from './lib/tutorial/Tutorial.svelte'
 
@@ -24,7 +25,7 @@
   let saver: Saver | null = null
 
   let t = $derived(textsFor(settings))
-  let result = $derived(game && !game.shown && !game.run.over ? game.run.round.result : null)
+  let result = $derived(game && !game.shown && !game.run.over && !game.run.shop ? game.run.round.result : null)
   let over = $derived(game && !game.shown ? game.run.over : null)
   $effect(() => {
     document.documentElement.lang = languageOf(settings)
@@ -59,7 +60,7 @@
   }
 
   function start() {
-    const run = newRun(crypto.getRandomValues(new Int32Array(1))[0])
+    const run = startRun(crypto.getRandomValues(new Int32Array(1))[0])
     newRecord = askNew = false
     notice = null
     saver?.save(run)
@@ -132,7 +133,11 @@
 {:else if screen === 'tutorial'}
   <Tutorial {t} {onEvent} onEnd={endTutorial} />
 {:else if screen === 'game' && game}
-  <Table {game} {t} onMenu={() => (screen = 'start')} />
+  {#if game.run.shop}
+    <Shop {game} {t} onMenu={() => (screen = 'start')} />
+  {:else}
+    <Table {game} {t} onMenu={() => (screen = 'start')} />
+  {/if}
   {#if saveFailed}<p class="notice floating" role="alert">{t.saveFailed}</p>{/if}
   {#if over}
     <div class="shade">
@@ -158,7 +163,7 @@
         <h2 id="round-title">{result.winner === 0 ? t.roundWon : t.roundLost}</h2>
         <p>{result.reason === 'target' && result.winner === 1 ? t.targetLost : t.reason[result.reason]}</p>
         <p class="total">
-          {t.gamePoints(result.points)}, {euro((result.winner === 0 ? 1 : -1) * result.points * stakeOf(game.run.round), true)}
+          {t.gamePoints(result.points)}, {euro(result.money!, true)}
         </p>
         <p>{t.match} {game.run.match[0]} : {game.run.match[1]}</p>
         {#if matchWinner(game.run) === 0}<p>{t.matchWon(game.run.stage + 1)}</p>{/if}

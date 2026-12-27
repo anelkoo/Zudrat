@@ -1,5 +1,6 @@
 import { type Card, DECK, SUITS, sameFace } from './cards.ts'
 import { CONFIG } from './config.ts'
+import { DRINK_IDS, GUEST_IDS } from './guests.ts'
 import { type Run } from './run.ts'
 
 const fail = (why: string): never => {
@@ -19,7 +20,13 @@ export function assertValidRun(run: Run) {
   if (![0, 1].includes(run.forehand) || typeof run.honest !== 'boolean' || !Array.isArray(run.turnTricks)) fail('run')
   if (run.over && run.over.reason !== 'lost' && run.over.reason !== 'caught') fail('over')
 
+  if (run.guests.length > CONFIG.maxGuests || new Set(run.guests).size !== run.guests.length) fail('guests')
+  if (![...run.guests, ...(run.shop?.guests ?? [])].every((g) => GUEST_IDS.includes(g))) fail('guests')
+  if (run.drinks.length > CONFIG.maxDrinks || ![...run.drinks, ...(run.shop?.drinks ?? [])].every((d) => DRINK_IDS.includes(d))) fail('drinks')
+  if (typeof run.freeTrick !== 'boolean' || (run.shop && !Number.isInteger(run.shop.rerolls))) fail('shop')
+
   const r = run.round
+  if (![r.mods.head, r.mods.stake, r.mods.points, r.mods.cheats].every(Number.isInteger)) fail('mods')
   if (!SUITS.includes(r.trump) || ![0, 1].includes(r.turn) || r.hands.length !== 2) fail('round')
   if (r.trumpCard && r.trumpCard.suit !== r.trump) fail('trump')
   if (r.tricks.some((t) => ![0, 1].includes(t.winner) || t.cards.length !== 2)) fail('tricks')
@@ -28,10 +35,11 @@ export function assertValidRun(run: Run) {
   if (r.result && ![0, 1].includes(r.result.winner)) fail('result')
 
   const cards = [...r.hands.flat(), ...r.stock, ...r.tricks.flatMap((t) => t.cards)]
-  for (const c of [r.trumpCard, r.lead, r.sleeve]) if (c) cards.push(c)
+  for (const c of [r.trumpCard, r.lead]) if (c) cards.push(c)
+  cards.push(...r.sleeve)
   cards.forEach(checkCard)
-  // the ace from the sleeve is one card on top of the twenty
-  if (cards.length !== DECK.length + (r.sleeve ? 1 : 0)) fail('card count')
+  // every ace from the sleeve is one card on top of the twenty
+  if (cards.length !== DECK.length + r.sleeve.length) fail('card count')
   if (new Set(cards.map((c) => c.id)).size !== cards.length) fail('duplicate card')
   const missing = r.hands[r.turn].length - r.hands[1 - r.turn].length
   if (!r.result && !run.over && (missing !== (r.lead ? 1 : 0) || !r.hands[r.turn].length)) fail('hand size')

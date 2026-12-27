@@ -1,4 +1,4 @@
-import { type Card, DECK, type Suit, VALUE, beats, sameFace, strictChoices } from './cards.ts'
+import { type Card, DECK, type Rank, type Suit, VALUE, beats, sameFace, strictChoices } from './cards.ts'
 import { CONFIG } from './config.ts'
 import { type Rng, shuffle } from './rng.ts'
 
@@ -17,7 +17,34 @@ export interface RoundResult {
   winner: Player
   points: number
   reason: RoundEnd
+  /** What it did to the human's money. Set by run.ts. */
+  money?: number
 }
+/** What guests and drinks change in this round. Everything here is about the human. */
+export interface Mods {
+  /** Extra points for cards the human wins. Only for counting, never for who takes the trick. */
+  ranks: Partial<Record<Rank, number>>
+  /** Extra points once the human has a trick. */
+  head: number
+  marriage: number
+  stake: number
+  /** Extra game points for winning. */
+  points: number
+  /** Tricks used in this round. */
+  cheats: number
+  showHand: boolean
+  drunk: boolean
+}
+export const plainMods = (): Mods => ({
+  ranks: {},
+  head: 0,
+  marriage: 1,
+  stake: 1,
+  points: 0,
+  cheats: 0,
+  showHand: false,
+  drunk: false,
+})
 export interface Round {
   hands: [Card[], Card[]]
   /** Face-down cards, the next one to be drawn first. */
@@ -34,8 +61,9 @@ export interface Round {
   result: RoundResult | null
   /** Ids of stock cards the human has peeked at. */
   peeked: number[]
-  /** The card that vanished when the ace came out. Null until then, which also means the ace is still available. */
-  sleeve: Card | null
+  /** The cards that vanished when an ace came out. */
+  sleeve: Card[]
+  mods: Mods
 }
 
 export function dealFrom(deck: readonly Card[], forehand: Player): Round {
@@ -55,7 +83,8 @@ export function dealFrom(deck: readonly Card[], forehand: Player): Round {
     closed: null,
     result: null,
     peeked: [],
-    sleeve: null,
+    sleeve: [],
+    mods: plainMods(),
   }
 }
 
@@ -70,8 +99,9 @@ export const playedCards = (r: Round): Card[] => [...r.tricks.flatMap((t) => t.c
 export function score(r: Round, p: Player): number {
   const own = r.tricks.filter((t) => t.winner === p)
   if (!own.length) return 0
-  const cards = own.flatMap((t) => t.cards).reduce((sum, c) => sum + VALUE[c.rank], 0)
-  return cards + r.marriages.filter((m) => m.player === p).reduce((sum, m) => sum + m.points, 0)
+  const extra = (rank: Rank) => (p === 0 ? (r.mods.ranks[rank] ?? 0) : 0)
+  const cards = own.flatMap((t) => t.cards).reduce((sum, c) => sum + VALUE[c.rank] + extra(c.rank), 0)
+  return (p === 0 ? r.mods.head : 0) + cards + r.marriages.filter((m) => m.player === p).reduce((sum, m) => sum + m.points, 0)
 }
 
 export const stockSize = (r: Round) => r.stock.length + (r.trumpCard ? 1 : 0)
@@ -104,7 +134,7 @@ export function marriageValue(r: Round, p: Player, card: Card): number {
   if (!isLeading(r, p) || (card.rank !== 'K' && card.rank !== 'Q')) return 0
   const partner = { suit: card.suit, rank: card.rank === 'K' ? 'Q' : 'K' } as const
   if (!r.hands[p].some((c) => sameFace(c, partner))) return 0
-  return card.suit === r.trump ? 40 : 20
+  return (card.suit === r.trump ? 40 : 20) * (p === 0 ? r.mods.marriage : 1)
 }
 
 // The functions below change the round in place. step() in run.ts hands them a copy.
@@ -157,7 +187,7 @@ function draw(r: Round, winner: Player) {
   }
 }
 
-function finish(r: Round, winner: Player, reason: RoundEnd) {
+export function finish(r: Round, winner: Player, reason: RoundEnd) {
   r.result = { winner, points: roundPoints(r, winner, reason), reason }
 }
 

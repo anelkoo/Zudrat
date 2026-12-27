@@ -6,7 +6,7 @@ import { canTrick } from '../engine/tricks.ts'
 import { assertValidRun } from '../engine/validate.ts'
 import { claimWindow } from './lock.ts'
 import { DEFAULTS, isBetter, loadRecord, loadSettings } from './profile.ts'
-import { Saver } from './save.ts'
+import { Saver, checksum } from './save.ts'
 import { type Slots, openSlots } from './slots.ts'
 
 function memory(): Slots & { data: Map<string, any> } {
@@ -54,6 +54,17 @@ test.each([
   await again.save(b)
   damage(slots.data.get('run-b'))
   expect((await new Saver(slots).load()).run).toEqual(a)
+})
+
+test('a version 1 save goes on with an empty table', async () => {
+  let run = newRun(3)
+  while (!run.round.result) run = advance(run)
+  const { guests, drinks, freeTrick, shop, ...old } = structuredClone(run) as any
+  const { mods, ...round } = old.round
+  const data = JSON.stringify({ ...old, round: { ...round, sleeve: null, result: { ...round.result, money: undefined } } })
+  const slots = memory()
+  slots.data.set('run-a', { version: 1, seq: 7, data, sum: checksum(`1|7|${data}`) })
+  expect(await new Saver(slots).load()).toEqual({ run, broken: false })
 })
 
 test('two broken slots are reported and the record stays', async () => {

@@ -31,9 +31,67 @@ Wirkung und Grundkosten sind **Annahmen**. Aus dem Plan stammen nur die Namen, d
 - Liegen zwei gleiche Asse im selben Stich, gewinnt das zuerst gespielte. **Annahme**
 - Ein ehrlicher Stich ist einer, in dem du seit dem letzten Stich keinen Trick benutzt hast.
 
-### Balance
+## Wirtshaus
 
-Simulierte Runs (je 400, der Spieler zieht wie der Gegner): Wer brav spielt, kommt im Schnitt bis Stage 1,8. Wer mäßig schummelt und unter Verdacht 50 bleibt, bis 2,5. Wer immer schummelt, fliegt in rund 80 % der Fälle auf und kommt nur bis 1,6. Nachrechnen mit `npx vitest run --disable-console-intercept simulation`.
+Nach jedem gewonnenen Match öffnet das Wirtshaus. Dort liegen 3 Stammgäste und 2 Stamperl aus. Eine andere Auswahl kostet 5 €, jede weitere 5 € mehr. Kaufen geht nur mit genug Geld, nie auf Schulden. Der erste Stammgast ist zu Beginn des Runs gratis, zur Wahl stehen 3.
+
+### Stammgäste
+
+Höchstens 10 gleichzeitig, jeden gibt es nur einmal. Sie gelten nur für den laufenden Run. Verkaufen bringt den halben Preis, abgerundet.
+
+| Gast | Wirkung | Preis |
+|---|---|---|
+| Taschlzieher | Ass im Ärmel zweimal pro Runde, in verschiedenen Farben | 35 |
+| Kellnerin | Der erste Trick jeder Runde kostet keinen Verdacht | 40 |
+| Kartentandler | Doppeltes Ass kostet 10 statt 35 Verdacht | 25 |
+| Schmiersteher | Alle Tricks kosten 25 % weniger Verdacht | 30 |
+| Wahrsagerin | Zeigt zu Rundenbeginn die oberste Karte im Stock | 30 |
+| Schmuggler | Trumpfwechsel kostet die Hälfte | 20 |
+| Pfarrer | Ehrliche Stiche senken den Verdacht um 4 statt 1 | 30 |
+| Musikant | Gewonnene Runden senken den Verdacht um 10 | 25 |
+| Wirtin | Ein gewonnenes Match senkt den Verdacht um 50 statt 30 | 25 |
+| Advokat | Verhindert einmal den Rauswurf, der Verdacht fällt auf 50, dann geht er | 45 |
+| Brautpaar | 20er zählen 30, 40er zählen 60 | 30 |
+| Tagedieb | Buben in deinen Stichen zählen 8 | 35 |
+| Zehentbauer | Zehner in deinen Stichen zählen 14 | 35 |
+| Frühschoppler | 5 Startpunkte pro Runde | 30 |
+| Vereinsobmann | 1 Startpunkt für jeden Gast am Tisch | 25 |
+| Zocker | Ab Verdacht 70 bringen gewonnene Runden dreimal so viel Geld | 30 |
+| Wilderer | Jeder Trick bringt 5 €, kostet aber 3 Verdacht mehr, außer er ist gratis | 20 |
+| Sparkassler | 20 % Zinsen nach jedem gewonnenen Match, höchstens 25 € | 20 |
+| Draufgänger | Zudrehen und gewinnen zählt dreifach statt doppelt | 25 |
+| Lehrbub | 2 € für jeden eigenen Stich | 15 |
+
+Höhere Kartenpunkte ändern nur die Zählung, nie, welche Karte sticht. Startpunkte zählen ab dem ersten eigenen Stich.
+
+### Stamperl
+
+Höchstens 2 gleichzeitig, jedes wirkt einmal. Getrunken wird, wenn du am Zug bist. Trinken zählt nicht als Trick.
+
+| Stamperl | Wirkung | Preis |
+|---|---|---|
+| Glas Wasser | Verdacht −25 | 15 |
+| Obstler | Der nächste Trick kostet keinen Verdacht | 12 |
+| Zirbenschnaps | Du siehst diese Runde die Karten des Gegners | 15 |
+| Marillenbrand | Tauscht eine Handkarte gegen die oberste im Stock, sie kommt dafür nach unten | 12 |
+| Enzian | Ein Sieg in dieser Runde zählt 1 Siegpunkt mehr | 20 |
+| Nussschnaps | Verdoppelt den Einsatz dieser Runde, auch beim Verlieren | 10 |
+| Vogelbeer | 10 Punkte extra in dieser Runde | 15 |
+| Jagatee | Der Gegner spielt diese Runde irgendeine erlaubte Karte | 25 |
+
+## Balance
+
+Simulierte Runs mit einem einfachen Spieler, der wie der Gegner zieht (`src/lib/engine/bot.ts`):
+
+| Spielweise | Stage im Schnitt |
+|---|---|
+| Ehrlich, ohne Gäste | 2,1 |
+| Mäßig schummeln (Verdacht unter 50), ohne Gäste | 2,5 |
+| Immer schummeln, ohne Gäste | 1,6 |
+| Mäßig schummeln und Gäste kaufen | 3,1 |
+| Mäßig schummeln mit vollem Tisch ab Stage 1 | 10 |
+
+Nach dem ersten Match hat dieser Spieler meist 30 bis 60 €. Er nutzt die Gäste nicht gezielt, ein Mensch sollte weiter kommen. Nachrechnen mit `npx vitest run --disable-console-intercept simulation`.
 
 ## Gegner
 

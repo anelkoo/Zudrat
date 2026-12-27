@@ -29,6 +29,8 @@ const SOUNDS: Record<GameEvent, () => void> = {
   play: () => thud(2400, 0, 0.07),
   trick: () => (thud(2400, 0, 0.07), thud(1200, 0.12, 0.09)),
   cheat: () => (thud(5000, 0, 0.14, 0.15), tone(180, 0.05, 0.2, 0.08, 'sine')),
+  drink: () => [900, 700, 520].forEach((f, i) => tone(f, i * 0.1, 0.09, 0.1, 'sine')),
+  coin: () => (tone(1320, 0, 0.1, 0.08), tone(1760, 0.07, 0.25, 0.08)),
   close: () => (thud(300, 0, 0.35, 1.4), thud(1500, 0.02, 0.1)),
   win: () => [392, 494, 587, 784].forEach((f, i) => tone(f, i * 0.09, 0.3)),
   lose: () => [330, 294, 247].forEach((f, i) => tone(f, i * 0.14, 0.35)),
