@@ -1,5 +1,6 @@
 import { type Card, DECK, SUITS, sameFace } from './cards.ts'
 import { CONFIG } from './config.ts'
+import { has } from './guests.ts'
 import { playedCards } from './round.ts'
 import { type Run, raise } from './run.ts'
 
@@ -9,8 +10,26 @@ export type Trick = { type: 'peek' } | { type: 'swap'; card: number } | { type: 
 
 export const attention = (stage: number, base: number) =>
   Math.round(base * (1 + CONFIG.attentionPerStage * (stage - 1)))
-export const trickCost = (run: Run, kind: TrickKind) => attention(run.stage, CONFIG.tricks[kind])
-export const wouldCatch = (run: Run, kind: TrickKind) => run.suspicion + trickCost(run, kind) >= CONFIG.caughtAt
+
+const firstIsFree = (run: Run) => has(run, 'waitress') && run.round.mods.cheats === 0
+export function trickCost(run: Run, kind: TrickKind): number {
+  if (firstIsFree(run) || run.freeTrick) return 0
+  const { lookout, smuggler, poacher } = CONFIG.guests
+  const less = (has(run, 'lookout') ? lookout : 1) * (has(run, 'smuggler') && kind === 'swap' ? smuggler : 1)
+  return attention(run.stage, CONFIG.tricks[kind] * less) + (has(run, 'poacher') ? poacher.suspicion : 0)
+}
+export const doubleAceCost = (run: Run) =>
+  attention(run.stage, has(run, 'cardsharp') ? CONFIG.guests.cardsharp : CONFIG.doubleAce)
+export const wouldCatch = (run: Run, kind: TrickKind) =>
+  !has(run, 'lawyer') && run.suspicion + trickCost(run, kind) >= CONFIG.caughtAt
+
+const falseAceId = (card: Card) => DECK.length + SUITS.indexOf(card.suit)
+/** One ace per suit and round at most, so every card keeps its own id. */
+function sleeveReady(run: Run, card: Card) {
+  const { sleeve } = run.round
+  const allowed = has(run, 'pickpocket') ? CONFIG.guests.aces : 1
+  return sleeve.length < allowed && card.rank !== 'A' && !sleeve.some((c) => c.suit === card.suit)
+}
 
 /** The ace of this suit is already on the table, so playing a second one gets noticed. */
 export const aceAlreadyPlayed = (run: Run, card: Card) =>
@@ -19,11 +38,11 @@ export const aceAlreadyPlayed = (run: Run, card: Card) =>
 /** Whether the trick is possible now. swap and ace need the hand card they are used on. */
 export function canTrick(run: Run, kind: TrickKind, cardId?: number): boolean {
   const r = run.round
-  if (run.over || r.result || r.turn !== 0 || run.turnTricks.includes(kind)) return false
+  if (run.over || run.shop || r.result || r.turn !== 0 || run.turnTricks.includes(kind)) return false
   if (kind === 'peek') return !r.closed && r.stock.some((c) => !r.peeked.includes(c.id))
   const card = r.hands[0].find((c) => c.id === cardId)
   if (!card) return false
-  return kind === 'swap' ? !r.closed && r.trumpCard !== null : !r.sleeve && card.rank !== 'A'
+  return kind === 'swap' ? !r.closed && r.trumpCard !== null : sleeveReady(run, card)
 }
 
 /** Changes the run in place, step() hands it a copy. */
@@ -38,12 +57,15 @@ export function doTrick(run: Run, trick: Trick) {
     ;[hand[at], r.trumpCard] = [r.trumpCard!, hand[at]]
     r.trump = r.trumpCard.suit
   } else {
-    const { suit } = hand[at]
-    r.sleeve = hand[at]
-    hand[at] = { id: DECK.length + SUITS.indexOf(suit), suit, rank: 'A' }
+    r.sleeve.push(hand[at])
+    hand[at] = { id: falseAceId(hand[at]), suit: hand[at].suit, rank: 'A' }
   }
+  const cost = trickCost(run, trick.type)
+  if (!firstIsFree(run)) run.freeTrick = false
+  if (has(run, 'poacher')) run.money += CONFIG.guests.poacher.money
+  r.mods.cheats++
   run.used[trick.type]++
   run.turnTricks.push(trick.type)
   run.honest = false
-  raise(run, trickCost(run, trick.type), trick.type)
+  raise(run, cost, trick.type)
 }

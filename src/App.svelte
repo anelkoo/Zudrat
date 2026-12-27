@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { matchWinner, newRun, stakeOf } from './lib/engine/run.ts'
+  import { matchWinner, startRun } from './lib/engine/run.ts'
   import { type Run } from './lib/engine/run.ts'
   import { euro, languageOf, textsFor } from './lib/i18n/index.ts'
   import { claimWindow } from './lib/storage/lock.ts'
@@ -59,7 +59,7 @@
   }
 
   function start() {
-    const run = newRun(crypto.getRandomValues(new Int32Array(1))[0])
+    const run = startRun(crypto.getRandomValues(new Int32Array(1))[0])
     newRecord = askNew = false
     notice = null
     saver?.save(run)
@@ -158,7 +158,7 @@
         <h2 id="round-title">{result.winner === 0 ? t.roundWon : t.roundLost}</h2>
         <p>{result.reason === 'target' && result.winner === 1 ? t.targetLost : t.reason[result.reason]}</p>
         <p class="total">
-          {t.gamePoints(result.points)}, {euro((result.winner === 0 ? 1 : -1) * result.points * stakeOf(game.run.round), true)}
+          {t.gamePoints(result.points)}, {euro(result.money!, true)}
         </p>
         <p>{t.match} {game.run.match[0]} : {game.run.match[1]}</p>
         {#if matchWinner(game.run) === 0}<p>{t.matchWon(game.run.stage + 1)}</p>{/if}

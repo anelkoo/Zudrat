@@ -3,10 +3,9 @@
   import { prefersReducedMotion } from 'svelte/motion'
   import { fly } from 'svelte/transition'
   import { type Card, sameFace } from '../engine/cards.ts'
-  import { CONFIG } from '../engine/config.ts'
   import { canClose, canSwapJack, closePreview, marriageValue, playedCards, score, stockSize } from '../engine/round.ts'
-  import { type Action } from '../engine/run.ts'
-  import { type TrickKind, aceAlreadyPlayed, attention, canTrick, trickCost, wouldCatch } from '../engine/tricks.ts'
+  import { type Action, payout } from '../engine/run.ts'
+  import { type TrickKind, aceAlreadyPlayed, canTrick, doubleAceCost, trickCost, wouldCatch } from '../engine/tricks.ts'
   import { type Texts } from '../i18n/de.ts'
   import { euro } from '../i18n/index.ts'
   import CardView from './CardView.svelte'
@@ -43,7 +42,6 @@
   // only cards from the top without a gap are peeked, so the last one is the newest
   let peeked = $derived(round.stock.filter((c) => round.peeked.includes(c.id)))
   let preview = $derived(closePreview(round, 0))
-  const stake = CONFIG.stake * CONFIG.closeFactor
 
   let root: HTMLElement
   let banner = $state(false)
@@ -69,9 +67,9 @@
   })
 
   let hint = $derived.by(() => {
-    if (asking === 'close') return t.closeAsk(euro(preview.win * stake), euro(preview.lose * stake))
+    if (asking === 'close') return t.closeAsk(euro(payout(run, true, preview.win + round.mods.points, 0)), euro(-payout(run, false, preview.lose, 0)))
     if (asking && wouldCatch(run, asking)) return t.trickCaught
-    if (asking) return t.aceSeen(attention(run.stage, CONFIG.doubleAce))
+    if (asking) return t.aceSeen(doubleAceCost(run))
     if (!game.myTurn) return round.result || run.over || game.shown ? '' : t.hintWait
     if (!selected) return t.hintPick
     const card = selected

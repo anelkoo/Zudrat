@@ -1,9 +1,11 @@
+import { type Card } from '../engine/cards.ts'
 import { type Run } from '../engine/run.ts'
+import { type Round, plainMods } from '../engine/round.ts'
 import { assertValidRun } from '../engine/validate.ts'
 import { type Slots } from './slots.ts'
 
-/** Raise this whenever the shape of a run changes. Older saves are then treated as unusable. */
-export const VERSION = 1
+/** Raise this whenever the shape of a run changes. Older saves need a step in migrate(). */
+export const VERSION = 2
 const KEYS = ['run-a', 'run-b'] as const
 
 interface Saved {
@@ -21,11 +23,26 @@ export function checksum(text: string): number {
 }
 const sumOf = (version: number, seq: number, data: string) => checksum(`${version}|${seq}|${data}`)
 
+/** Version 1 had no guests and room for a single card in the sleeve. */
+function migrate(old: Run & { round: Omit<Round, 'sleeve'> & { sleeve: Card | null } }): Run {
+  const { round } = old
+  const { result } = round
+  if (result) result.money = (result.winner === 0 ? 1 : -1) * result.points * 10 * (round.closed ? 2 : 1)
+  return {
+    ...old,
+    guests: [],
+    drinks: [],
+    freeTrick: false,
+    shop: null,
+    round: { ...round, sleeve: round.sleeve ? [round.sleeve] : [], mods: plainMods() },
+  }
+}
+
 function decode(raw: unknown): { seq: number; run: Run } | null {
   try {
     const { version, seq, data, sum } = raw as Saved
-    if (version !== VERSION || sum !== sumOf(version, seq, data)) return null
-    const run = JSON.parse(data) as Run
+    if ((version !== VERSION && version !== 1) || sum !== sumOf(version, seq, data)) return null
+    const run = version === 1 ? migrate(JSON.parse(data)) : (JSON.parse(data) as Run)
     assertValidRun(run)
     return { seq, run }
   } catch {
