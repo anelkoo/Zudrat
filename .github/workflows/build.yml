@@ -15,6 +15,9 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
     outputs:
       pages: ${{ steps.pages.outputs.enabled }}
     steps:
@@ -31,8 +34,9 @@ jobs:
       - id: pages
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          if gh api "repos/$GITHUB_REPOSITORY/pages" --silent; then echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else echo "::notice::GitHub Pages ist noch nicht aktiviert"; fi
+          if out=$(gh api "repos/$GITHUB_REPOSITORY/pages" 2>&1); then echo "enabled=true" >> "$GITHUB_OUTPUT"
+          elif grep -q 'HTTP 404' <<< "$out"; then echo "::notice::GitHub Pages ist noch nicht aktiviert"
+          else echo "::warning::GitHub Pages nicht abfragbar: $out"; fi
 
   desktop:
     if: github.event_name == 'push'
