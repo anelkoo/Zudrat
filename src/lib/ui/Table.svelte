@@ -17,8 +17,10 @@
     onMenu: () => void
     /** The tutorial only lets through the move it is explaining. */
     allow?: (action: Action) => boolean
+    /** Called once after every move the player really made. */
+    onActed?: () => void
   }
-  let { game, t, onMenu, allow = () => true }: Props = $props()
+  let { game, t, onMenu, allow = () => true, onActed }: Props = $props()
 
   const KINDS: TrickKind[] = ['peek', 'swap', 'ace']
   let selectedId: number | null = $state(null)
@@ -56,6 +58,7 @@
     if (!allow(action)) return
     asking = null
     game.act(action)
+    onActed?.()
   }
 
   function tapCard(card: Card) {
