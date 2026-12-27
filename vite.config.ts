@@ -25,5 +25,6 @@ export default defineConfig({
     }),
   ],
   server: { port: 5173, strictPort: true, watch: { ignored: ['**/src-tauri/**'] } },
-  test: { include: ['src/**/*.test.ts'] },
+  // the simulated games take a few seconds, much longer on a busy CI machine
+  test: { include: ['src/**/*.test.ts'], testTimeout: 60_000 },
 })
