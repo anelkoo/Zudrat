@@ -3,13 +3,17 @@
   import { prefersReducedMotion } from 'svelte/motion'
   import { fly } from 'svelte/transition'
   import { type Card, sameFace } from '../engine/cards.ts'
+  import { CONFIG } from '../engine/config.ts'
   import { canClose, canSwapJack, closePreview, marriageValue, playedCards, score, stockSize } from '../engine/round.ts'
   import { type Action, payout } from '../engine/run.ts'
+  import { type DrinkId, canDrink, drinkNeedsCard } from '../engine/guests.ts'
   import { type TrickKind, aceAlreadyPlayed, canTrick, doubleAceCost, trickCost, wouldCatch } from '../engine/tricks.ts'
   import { type Texts } from '../i18n/de.ts'
   import { euro } from '../i18n/index.ts'
   import CardView from './CardView.svelte'
   import { type Game } from './game.svelte.ts'
+  import Glass from './Glass.svelte'
+  import Guest from './Guest.svelte'
   import Opponent from './Opponent.svelte'
   import SuitIcon from './SuitIcon.svelte'
 
@@ -26,7 +30,8 @@
 
   const KINDS: TrickKind[] = ['peek', 'swap', 'ace']
   let selectedId: number | null = $state(null)
-  let asking: TrickKind | 'close' | null = $state(null)
+  let asking = $state<TrickKind | 'close' | DrinkId | null>(null)
+  let showGuests = $state(false)
 
   let run = $derived(game.run)
   let round = $derived(run.round)
@@ -66,12 +71,20 @@
     }
   })
 
+  const isTrick = (x: typeof asking): x is TrickKind => KINDS.some((kind) => kind === x)
+  let askedDrink = $derived(asking && asking !== 'close' && !isTrick(asking) ? asking : null)
+
   let hint = $derived.by(() => {
     if (asking === 'close') return t.closeAsk(euro(payout(run, true, preview.win + round.mods.points, 0)), euro(-payout(run, false, preview.lose, 0)))
-    if (asking && wouldCatch(run, asking)) return t.trickCaught
+    if (askedDrink) {
+      const ready = canDrink(run, askedDrink, selected?.id)
+      const how = ready ? t.drinkAgain : drinkNeedsCard(askedDrink) && !selected ? t.drinkNeedsCard : t.drinkNotNow
+      return `${t.drinks[askedDrink].name}: ${t.drinks[askedDrink].text} ${how}`
+    }
+    if (isTrick(asking) && wouldCatch(run, asking)) return t.trickCaught
     if (asking) return t.aceSeen(doubleAceCost(run))
     if (!game.myTurn) return round.result || run.over || game.shown ? '' : t.hintWait
-    if (!selected) return t.hintPick
+    if (!selected) return run.freeTrick ? t.freeTrickReady : t.hintPick
     const card = selected
     if (card.rank === 'A' && playedCards(round).some((c) => sameFace(c, card))) return t.hintDouble
     const points = marriageValue(round, 0, card)
@@ -89,11 +102,13 @@
     if (!game.legal.includes(card) && !canUse(card)) return
     if (selectedId !== card.id) {
       selectedId = card.id
-      asking = null
+      // a drink that needs a card stays chosen while the card is picked
+      if (!askedDrink || !drinkNeedsCard(askedDrink)) asking = null
     } else if (game.legal.includes(card)) act({ type: 'play', card: card.id })
   }
   // a card that may not be played can still be used for a trick
-  const canUse = (card: Card) => game.myTurn && (canTrick(run, 'swap', card.id) || canTrick(run, 'ace', card.id))
+  const canUse = (card: Card) =>
+    game.myTurn && (run.drinks.some((d) => drinkNeedsCard(d) && canDrink(run, d, card.id)) || canTrick(run, 'swap', card.id) || canTrick(run, 'ace', card.id))
 
   const trickReady = (kind: TrickKind) => game.myTurn && canTrick(run, kind, selected?.id)
   const trickPossible = (kind: TrickKind) => game.myTurn && (kind === 'peek' ? trickReady(kind) : hand.some((c) => canTrick(run, kind, c.id)))
@@ -110,6 +125,11 @@
     }
   }
 
+  function tapDrink(drink: DrinkId) {
+    if (asking !== drink || !game.myTurn) return void (asking = drink)
+    if (canDrink(run, drink, selected?.id)) act({ type: 'drink', drink, card: selected?.id })
+  }
+
   function tapClose() {
     if (!allow({ type: 'close' })) return
     if (asking === 'close') act({ type: 'close' })
@@ -124,6 +144,11 @@
       <div><dt>{t.match}</dt><dd>{run.match[0]} : {run.match[1]}</dd></div>
       <div><dt>{t.money}</dt><dd class={{ minus: run.money < 0 }}>{euro(run.money)}</dd></div>
     </dl>
+    {#if run.guests.length}
+      <button class="heads" onclick={() => (showGuests = true)} aria-label={t.shop.table(run.guests.length, CONFIG.maxGuests)}>
+        {#each run.guests as guest (guest)}<span><Guest {guest} /></span>{/each}
+      </button>
+    {/if}
     <button class="menu" onclick={onMenu} aria-label={t.menu}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
     </button>
@@ -132,8 +157,8 @@
   <section class="opponent" aria-label={t.opponent}>
     <div class="portrait"><Opponent mood={game.mood} /></div>
     <p class={['quote', { empty: !game.quote }]} aria-live="polite">{game.quoteText(t)}</p>
-    <div class="backs">
-      {#each round.hands[1] as card (card.id)}<CardView {t} />{/each}
+    <div class={['backs', { seen: round.mods.showHand }]}>
+      {#each round.hands[1] as card (card.id)}<CardView card={round.mods.showHand ? card : null} {t} />{/each}
     </div>
   </section>
 
@@ -172,6 +197,15 @@
       <div class="bar"><i class={{ hot: run.suspicion >= 70 }} style:transform="scaleX({run.suspicion / 100})"></i></div>
       <strong>{run.suspicion}</strong>
     </div>
+    {#if run.drinks.length}
+      <div class="drinks">
+        {#each run.drinks as drink, i (`${drink}${i}`)}
+          <button class={['drink', { armed: asking === drink }]} aria-label={t.drinks[drink].name} title={t.drinks[drink].name} onclick={() => tapDrink(drink)}>
+            <Glass {drink} />
+          </button>
+        {/each}
+      </div>
+    {/if}
     <div class="tricks">
       {#each KINDS as kind (kind)}
         <button
@@ -180,7 +214,7 @@
           title={trickPossible(kind) && !trickReady(kind) ? t.trickNeedsCard : undefined}
           onclick={() => tapTrick(kind)}
         >
-          {t.tricks[kind]}<small>+{trickCost(run, kind)}</small>
+          {t.tricks[kind]}<small>{trickCost(run, kind) ? `+${trickCost(run, kind)}` : t.free}</small>
         </button>
       {/each}
     </div>
@@ -189,10 +223,10 @@
   <section class="own" aria-label={t.yourHand}>
     <div class="moves">
       <p class="hint" aria-live="polite">{hint}</p>
-      {#if game.myTurn && canSwapJack(round, 0)}
+      {#if game.myTurn && !askedDrink && canSwapJack(round, 0)}
         <button onclick={() => act({ type: 'jack' })}>{t.jack}</button>
       {/if}
-      {#if game.myTurn && canClose(round, 0)}
+      {#if game.myTurn && !askedDrink && canClose(round, 0)}
         <button class={{ armed: asking === 'close' }} onclick={tapClose}>{t.close}</button>
       {/if}
     </div>
@@ -211,6 +245,21 @@
       {/each}
     </div>
   </section>
+  {#if showGuests}
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+    <div class="shade" onclick={() => (showGuests = false)}>
+      <div class="list" role="dialog" aria-modal="true" aria-labelledby="table-title">
+        <h2 id="table-title">{t.shop.table(run.guests.length, CONFIG.maxGuests)}</h2>
+        <ul>
+          {#each run.guests as guest (guest)}
+            <li><span><Guest {guest} /></span><p><strong>{t.guests[guest].name}</strong> {t.guests[guest].text}</p></li>
+          {/each}
+        </ul>
+        <!-- svelte-ignore a11y_autofocus -->
+        <button class="primary" autofocus onclick={() => (showGuests = false)}>{t.shop.close}</button>
+      </div>
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -219,6 +268,7 @@
     container-type: size;
     height: 100%;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto 1fr auto auto;
     --cw: min(18cqw, 11cqh);
   }
@@ -231,8 +281,10 @@
   }
   dl {
     display: flex;
-    gap: 24px;
+    flex: none;
+    gap: clamp(12px, 5cqw, 24px);
     margin: 0;
+    white-space: nowrap;
   }
   dt {
     font-size: 12px;
@@ -246,7 +298,78 @@
   .minus {
     color: var(--warn);
   }
+  .heads {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    justify-content: flex-end;
+    padding: 8px 4px 8px 12px;
+    background: none;
+    border: 0;
+  }
+  .heads span {
+    flex: 0 1 30px;
+    min-width: 0;
+    height: 30px;
+  }
+  .heads span:last-child {
+    flex: none;
+    width: 30px;
+  }
+  /* each head may shrink to a slice, the next one covers the rest */
+  .heads :global(svg) {
+    width: 30px;
+    height: 30px;
+  }
+  .shade {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: grid;
+    align-items: end;
+    background: #0008;
+  }
+  .list {
+    max-height: 100cqh;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 20px 16px max(16px, env(safe-area-inset-bottom));
+    color: var(--ink);
+    background: var(--paper);
+    border-radius: 20px 20px 0 0;
+  }
+  .list h2 {
+    margin: 0;
+    font: 700 20px/1.2 var(--display);
+  }
+  .list ul {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+  }
+  .list li {
+    display: grid;
+    grid-template-columns: 40px 1fr;
+    align-items: center;
+    gap: 10px;
+  }
+  .list li span {
+    height: 40px;
+  }
+  .list p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.3;
+  }
+  .list p strong {
+    display: block;
+  }
   .menu {
+    flex: none;
     width: 48px;
     height: 48px;
     background: none;
@@ -290,6 +413,10 @@
     gap: 3px;
     min-height: calc(var(--cw) * 1.5);
     margin-top: 6px;
+  }
+
+  .seen {
+    --cw: min(11cqw, 7cqh);
   }
 
   .middle {
@@ -416,6 +543,10 @@
   }
 
   .cheating {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    column-gap: 10px;
     padding: 0 16px;
   }
   .meter {
@@ -446,7 +577,17 @@
   .bar .hot {
     background: var(--warn);
   }
+  .drinks {
+    display: flex;
+    gap: 6px;
+  }
+  .drink {
+    width: 44px;
+    min-height: 44px;
+    padding: 5px;
+  }
   .tricks {
+    grid-column: 1 / -1;
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 8px;

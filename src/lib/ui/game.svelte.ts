@@ -7,7 +7,7 @@ import { type Texts, type QuoteKind } from '../i18n/de.ts'
 export const TRICK_PAUSE = 1200
 export const THINK_PAUSE = 800
 
-export type GameEvent = 'play' | 'trick' | 'cheat' | 'close' | 'win' | 'lose' | 'caught'
+export type GameEvent = 'play' | 'trick' | 'cheat' | 'drink' | 'coin' | 'close' | 'win' | 'lose' | 'caught'
 
 interface Options {
   onChange?: (run: Run) => void
@@ -26,7 +26,7 @@ export class Game {
   quote: { kind: QuoteKind; pick: number } | null = $state.raw(null)
   /** The latest event with a running number, so two equal ones in a row both show. */
   event: { type: GameEvent; n: number } | null = $state.raw(null)
-  myTurn = $derived.by(() => !this.shown && !this.run.over && !this.run.round.result && this.run.round.turn === 0)
+  myTurn = $derived.by(() => !this.shown && !this.run.over && !this.run.shop && !this.run.round.result && this.run.round.turn === 0)
   mood = $derived.by(() => moodOf(this.run.suspicion))
   #options: Options
   #timer: ReturnType<typeof setTimeout> | undefined
@@ -67,7 +67,7 @@ export class Game {
         this.shown = null
         this.#continue()
       }, TRICK_PAUSE)
-    } else if (!this.run.over && !this.run.round.result && this.run.round.turn === 1) {
+    } else if (!this.run.over && !this.run.shop && !this.run.round.result && this.run.round.turn === 1) {
       const opponent = this.#options.opponent ?? choose
       this.#timer = setTimeout(() => this.act(opponent(viewFor(this.run.round, 1))), THINK_PAUSE)
     }
@@ -88,7 +88,9 @@ export class Game {
 
     if (action.type === 'close') emit('close')
     else if (action.type === 'play') emit(trick ? 'trick' : 'play')
-    else if (action.type !== 'jack' && action.type !== 'next') emit('cheat')
+    else if (action.type === 'peek' || action.type === 'swap' || action.type === 'ace') emit('cheat')
+    else if (action.type === 'drink') emit('drink')
+    else if (action.type !== 'jack' && action.type !== 'next') return emit('coin')
 
     const marriage = run.round.marriages.length > before.round.marriages.length && run.round.marriages.at(-1)
     const mood = moodOf(run.suspicion)
@@ -101,6 +103,7 @@ export class Game {
       emit(won ? 'win' : 'lose')
     } else if (action.type === 'next') this.#say(MOOD_QUOTES[mood])
     else if (action.type === 'play' && run.suspicion > before.suspicion) this.#say('doubleAce')
+    else if (action.type === 'drink' && action.drink === 'tea') this.#say('drunk')
     else if (mood > moodOf(before.suspicion)) this.#say(MOOD_QUOTES[mood])
     else if (action.type === 'close') this.#say(before.round.turn === 1 ? 'closes' : 'youClose')
     else if (marriage && marriage.player === 1) this.#say(marriage.points === 40 ? 'm40' : 'm20')

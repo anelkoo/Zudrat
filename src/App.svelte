@@ -9,6 +9,7 @@
   import { type Slots, openSlots } from './lib/storage/slots.ts'
   import { Game, type GameEvent } from './lib/ui/game.svelte.ts'
   import { playSound } from './lib/ui/sound.ts'
+  import Shop from './lib/ui/Shop.svelte'
   import Table from './lib/ui/Table.svelte'
   import Tutorial from './lib/tutorial/Tutorial.svelte'
 
@@ -24,7 +25,7 @@
   let saver: Saver | null = null
 
   let t = $derived(textsFor(settings))
-  let result = $derived(game && !game.shown && !game.run.over ? game.run.round.result : null)
+  let result = $derived(game && !game.shown && !game.run.over && !game.run.shop ? game.run.round.result : null)
   let over = $derived(game && !game.shown ? game.run.over : null)
   $effect(() => {
     document.documentElement.lang = languageOf(settings)
@@ -132,7 +133,11 @@
 {:else if screen === 'tutorial'}
   <Tutorial {t} {onEvent} onEnd={endTutorial} />
 {:else if screen === 'game' && game}
-  <Table {game} {t} onMenu={() => (screen = 'start')} />
+  {#if game.run.shop}
+    <Shop {game} {t} onMenu={() => (screen = 'start')} />
+  {:else}
+    <Table {game} {t} onMenu={() => (screen = 'start')} />
+  {/if}
   {#if saveFailed}<p class="notice floating" role="alert">{t.saveFailed}</p>{/if}
   {#if over}
     <div class="shade">

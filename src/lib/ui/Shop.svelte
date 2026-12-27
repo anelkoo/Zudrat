@@ -1,0 +1,247 @@
+<script lang="ts">
+  import { CONFIG } from '../engine/config.ts'
+  import { DRINKS, GUESTS, type GuestId, canShop, rerollPrice, sellPrice } from '../engine/guests.ts'
+  import { type Texts } from '../i18n/de.ts'
+  import { euro } from '../i18n/index.ts'
+  import { type Game } from './game.svelte.ts'
+  import Glass from './Glass.svelte'
+  import Guest from './Guest.svelte'
+
+  let { game, t, onMenu }: { game: Game; t: Texts; onMenu: () => void } = $props()
+
+  let run = $derived(game.run)
+  let shop = $derived(run.shop!)
+  let selected: GuestId | null = $state(null)
+
+  function sell(guest: GuestId) {
+    selected = null
+    game.act({ type: 'sellGuest', guest })
+  }
+</script>
+
+<div class="shop">
+  <header>
+    <h1>{shop.free ? t.shop.freeTitle : t.shop.title}</h1>
+    {#if !shop.free}<strong class={{ minus: run.money < 0 }}>{euro(run.money)}</strong>{/if}
+    <button class="menu" onclick={onMenu} aria-label={t.menu}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+    </button>
+  </header>
+
+  <div class="scroll">
+    {#if shop.free}<p>{t.shop.freeText}</p>{:else}<h2>{t.shop.guests}</h2>{/if}
+    <ul>
+      {#each shop.guests as guest (guest)}
+        <li>
+          <span class="face"><Guest {guest} /></span>
+          <div><h3>{t.guests[guest].name}</h3><p>{t.guests[guest].text}</p></div>
+          <button
+            class="primary"
+            aria-label="{t.guests[guest].name}: {shop.free ? t.shop.pick : euro(GUESTS[guest])}"
+            disabled={!canShop(run, { type: 'buyGuest', guest })}
+            onclick={() => game.act({ type: 'buyGuest', guest })}>{shop.free ? t.shop.pick : euro(GUESTS[guest])}</button
+          >
+        </li>
+      {:else}
+        {#if !shop.free}<li class="none">{t.shop.soldOut}</li>{/if}
+      {/each}
+    </ul>
+
+    {#if !shop.free}
+      <h2>{t.shop.drinks}</h2>
+      <p class="small">{t.shop.drinksText}</p>
+      <ul>
+        {#each shop.drinks as drink (drink)}
+          <li>
+            <span class="face glass"><Glass {drink} /></span>
+            <div><h3>{t.drinks[drink].name}</h3><p>{t.drinks[drink].text}</p></div>
+            <button
+              class="primary"
+              aria-label="{t.drinks[drink].name}: {euro(DRINKS[drink])}"
+              disabled={!canShop(run, { type: 'buyDrink', drink })}
+              onclick={() => game.act({ type: 'buyDrink', drink })}>{euro(DRINKS[drink])}</button
+            >
+          </li>
+        {:else}
+          <li class="none">{t.shop.soldOut}</li>
+        {/each}
+      </ul>
+      <button class="reroll" disabled={!canShop(run, { type: 'reroll' })} onclick={() => game.act({ type: 'reroll' })}>
+        {t.shop.reroll(euro(rerollPrice(shop)))}
+      </button>
+    {/if}
+
+    {#if !shop.free || run.guests.length}
+      <h2>{t.shop.table(run.guests.length, CONFIG.maxGuests)}</h2>
+      <div class="seats">
+        {#each run.guests as guest (guest)}
+          <button
+            class={['seat', { chosen: selected === guest }]}
+            aria-pressed={selected === guest}
+            aria-label={t.guests[guest].name}
+            onclick={() => (selected = selected === guest ? null : guest)}><Guest {guest} /></button
+          >
+        {/each}
+      </div>
+      {#if selected}
+        {@render detail(selected)}
+      {:else if !shop.free}
+        <p class="small">{run.guests.length ? t.shop.tableHint : t.shop.tableEmpty}</p>
+      {/if}
+    {/if}
+
+    {#if !shop.free && run.drinks.length}
+      <h2>{t.shop.glasses(run.drinks.length, CONFIG.maxDrinks)}</h2>
+      <p class="small">{run.drinks.map((d) => t.drinks[d].name).join(', ')}</p>
+    {/if}
+  </div>
+
+  <footer>
+    <button class={{ primary: !shop.free || run.guests.length > 0 }} onclick={() => game.act({ type: 'next' })}>
+      {shop.free ? (run.guests.length ? t.shop.start : t.shop.leaveFree) : t.shop.leave(run.stage)}
+    </button>
+  </footer>
+</div>
+
+{#snippet detail(guest: GuestId)}
+  <div class="detail">
+    <h3>{t.guests[guest].name}</h3>
+    <p>{t.guests[guest].text}</p>
+    {#if canShop(run, { type: 'sellGuest', guest })}
+      <button onclick={() => sell(guest)}>{t.shop.sell(euro(sellPrice(guest)))}</button>
+    {/if}
+  </div>
+{/snippet}
+
+<style>
+  .shop {
+    height: 100%;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 8px 4px 16px;
+    background: #0005;
+  }
+  h1 {
+    flex: 1;
+    margin: 0;
+    font: 700 22px/1.2 var(--display);
+  }
+  header strong {
+    font: 700 22px var(--display);
+    font-variant-numeric: tabular-nums;
+    color: var(--gold);
+  }
+  header .minus {
+    color: var(--warn);
+  }
+  .menu {
+    width: 48px;
+    height: 48px;
+    padding: 12px;
+    background: none;
+    border: 0;
+  }
+  .menu svg {
+    display: block;
+    stroke: var(--paper);
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+  .scroll {
+    overflow-y: auto;
+    padding: 12px 16px;
+  }
+  h2 {
+    margin: 16px 0 6px;
+    font: 700 18px/1.2 var(--display);
+  }
+  h2:first-child {
+    margin-top: 0;
+  }
+  h3 {
+    margin: 0;
+    font: 700 16px/1.2 var(--display);
+  }
+  p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.35;
+  }
+  .small {
+    color: var(--muted);
+  }
+  ul {
+    display: grid;
+    gap: 8px;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: grid;
+    grid-template-columns: 56px 1fr auto;
+    align-items: center;
+    gap: 12px;
+    padding: 8px;
+    color: var(--ink);
+    background: var(--paper);
+    border-radius: 14px;
+  }
+  .none {
+    display: block;
+    color: var(--muted);
+    background: #0003;
+  }
+  .face {
+    height: 56px;
+  }
+  .glass {
+    padding: 8px;
+    background: #5d3a22;
+    border-radius: 12px;
+  }
+  li button {
+    min-width: 68px;
+    padding: 8px 10px;
+  }
+  .reroll {
+    width: 100%;
+    margin-top: 8px;
+  }
+  .seats {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 64px));
+    gap: 8px;
+  }
+  .seat {
+    min-height: 0;
+    aspect-ratio: 1;
+    padding: 0;
+    border: 0;
+    background: none;
+    border-radius: 14px;
+  }
+  .chosen {
+    box-shadow: 0 0 0 3px var(--gold);
+  }
+  .detail {
+    display: grid;
+    gap: 6px;
+    margin-top: 10px;
+    padding: 12px;
+    background: #0004;
+    border-radius: 14px;
+  }
+  footer {
+    padding: 8px 16px max(12px, env(safe-area-inset-bottom));
+    background: #0005;
+  }
+  footer button {
+    width: 100%;
+  }
+</style>

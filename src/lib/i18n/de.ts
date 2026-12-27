@@ -1,3 +1,13 @@
+import { CONFIG } from '../engine/config.ts'
+import { type DrinkId, type GuestId } from '../engine/guests.ts'
+
+interface Named {
+  name: string
+  text: string
+}
+const { guests: G, drinks: D } = CONFIG
+const percent = (x: number) => Math.round(x * 100)
+
 export const de = {
   play: 'Neuer Run',
   resume: 'Weiterspielen',
@@ -41,7 +51,7 @@ export const de = {
   reason: { target: '66 erreicht', lastTrick: 'Letzter Stich', closeFailed: 'Zugedreht und nicht geschafft' },
   gamePoints: (n: number) => (n === 1 ? '1 Siegpunkt' : `${n} Siegpunkte`),
   next: 'Weiter',
-  matchWon: (stage: number) => `Match gewonnen. Weiter mit Stage ${stage}, der Gegner passt jetzt besser auf.`,
+  matchWon: (stage: number) => `Match gewonnen. Weiter mit Stage ${stage}, der Gegner passt dann besser auf.`,
   overCaught: 'Rausgeflogen',
   overLost: 'Match verloren',
   overBy: {
@@ -64,6 +74,63 @@ export const de = {
   otherWindow: 'Zudrat ist schon in einem anderen Fenster offen. Schließ es und lade hier neu.',
   reload: 'Neu laden',
   loadFailed: 'Zudrat kann hier nichts speichern. Du kannst trotzdem spielen.',
+  shop: {
+    title: 'Im Wirtshaus',
+    freeTitle: 'Wer setzt sich zu dir?',
+    freeText: 'Dein erster Stammgast ist gratis. Er bleibt bis zum Ende des Runs.',
+    guests: 'Stammgäste',
+    drinks: 'Stamperl',
+    drinksText: 'Wirken einmal. Du trinkst sie, wenn du am Zug bist.',
+    soldOut: 'Alles weg.',
+    reroll: (price: string) => `Andere Auswahl, ${price}`,
+    table: (n: number, max: number) => `Dein Stammtisch (${n} von ${max})`,
+    tableEmpty: 'Noch sitzt niemand bei dir.',
+    tableHint: 'Tipp einen Gast an, um ihn zu verkaufen.',
+    glasses: (n: number, max: number) => `Deine Stamperl (${n} von ${max})`,
+    pick: 'Nehmen',
+    sell: (price: string) => `Verkaufen für ${price}`,
+    leave: (stage: number) => `Weiter zu Stage ${stage}`,
+    leaveFree: 'Ohne Gast starten',
+    start: 'Los geht’s',
+    close: 'Schließen',
+  },
+  free: 'gratis',
+  drinkAgain: 'Nochmal tippen zum Trinken.',
+  drinkNeedsCard: 'Heb zuerst eine Karte an.',
+  drinkNotNow: 'Geht gerade nicht.',
+  freeTrickReady: 'Dein nächster Trick ist gratis.',
+  guests: {
+    pickpocket: { name: 'Taschlzieher', text: `Ass im Ärmel geht ${G.aces}-mal pro Runde, jedes Mal in einer anderen Farbe.` },
+    waitress: { name: 'Kellnerin', text: 'Der erste Trick jeder Runde kostet keinen Verdacht.' },
+    cardsharp: { name: 'Kartentandler', text: `Ein doppeltes Ass kostet ${G.cardsharp} statt ${CONFIG.doubleAce} Verdacht.` },
+    lookout: { name: 'Schmiersteher', text: `Alle Tricks kosten ${percent(1 - G.lookout)} % weniger Verdacht.` },
+    seer: { name: 'Wahrsagerin', text: 'Du siehst zu Beginn jeder Runde die oberste Karte im Stock.' },
+    smuggler: { name: 'Schmuggler', text: 'Trumpfwechsel kostet nur die Hälfte.' },
+    priest: { name: 'Pfarrer', text: `Ehrliche Stiche senken den Verdacht um ${G.priest} statt ${CONFIG.honestTrick}.` },
+    musician: { name: 'Musikant', text: `Jede gewonnene Runde senkt den Verdacht um ${G.musician}.` },
+    landlady: { name: 'Wirtin', text: `Ein gewonnenes Match senkt den Verdacht um ${G.landlady} statt ${CONFIG.matchWon}.` },
+    lawyer: { name: 'Advokat', text: `Fliegst du auf, redet er dich heraus: Verdacht ${G.lawyer} statt Rauswurf. Danach geht er.` },
+    couple: { name: 'Brautpaar', text: `Deine 20er zählen ${20 * G.couple}, deine 40er ${40 * G.couple}.` },
+    loafer: { name: 'Tagedieb', text: `Buben in deinen Stichen zählen ${2 + G.loafer} statt 2.` },
+    tither: { name: 'Zehentbauer', text: `Zehner in deinen Stichen zählen ${10 + G.tither} statt 10.` },
+    earlybird: { name: 'Frühschoppler', text: `Du startest jede Runde mit ${G.earlybird} Punkten. Sie zählen ab deinem ersten Stich.` },
+    crowd: { name: 'Vereinsobmann', text: `${G.crowd} Startpunkt für jeden Gast an deinem Tisch.` },
+    gambler: { name: 'Zocker', text: `Ab Verdacht ${G.gambler.from} bringen gewonnene Runden ${G.gambler.factor}-mal so viel Geld.` },
+    poacher: { name: 'Wilderer', text: `Jeder Trick bringt ${G.poacher.money} €, kostet aber ${G.poacher.suspicion} Verdacht mehr, außer er ist gratis.` },
+    banker: { name: 'Sparkassler', text: `${percent(G.banker.share)} % Zinsen nach jedem gewonnenen Match, höchstens ${G.banker.max} €.` },
+    daredevil: { name: 'Draufgänger', text: `Drehst du zu und gewinnst, zählt der Einsatz ${G.daredevil}-fach statt ${CONFIG.closeFactor}-fach.` },
+    apprentice: { name: 'Lehrbub', text: `Jeder Stich, den du machst, bringt ${G.apprentice} €.` },
+  } satisfies Record<GuestId, Named> as Record<GuestId, Named>,
+  drinks: {
+    water: { name: 'Glas Wasser', text: `Senkt den Verdacht um ${D.water}.` },
+    obstler: { name: 'Obstler', text: 'Dein nächster Trick kostet keinen Verdacht.' },
+    pine: { name: 'Zirbenschnaps', text: 'Du siehst diese Runde die Karten des Gegners.' },
+    apricot: { name: 'Marillenbrand', text: 'Tauscht die angehobene Karte gegen die oberste im Stock.' },
+    gentian: { name: 'Enzian', text: 'Gewinnst du diese Runde, zählt sie 1 Siegpunkt mehr.' },
+    walnut: { name: 'Nussschnaps', text: 'Verdoppelt den Einsatz dieser Runde.' },
+    rowan: { name: 'Vogelbeer', text: `${D.rowan} Punkte extra in dieser Runde. Sie zählen ab deinem ersten Stich.` },
+    tea: { name: 'Jagatee', text: 'Den trinkt der Gegner. Er spielt diese Runde irgendwas.' },
+  } satisfies Record<DrinkId, Named> as Record<DrinkId, Named>,
   tutorial: {
     open: 'Tutorial',
     skip: 'Überspringen',
@@ -102,6 +169,7 @@ export const de = {
     m40: ['Vierzig!'],
     wins: ['So spielt man das.', 'Zahlen, bitte.'],
     loses: ['Glück gehabt.', 'Das gibt es doch nicht.'],
+    drunk: ['Hicks! Prost!'],
     caught: ['Raus mit dir!'],
   },
 }
