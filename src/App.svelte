@@ -7,7 +7,8 @@
   import { DEFAULTS, type GameRecord, type Settings, isBetter, loadRecord, loadSettings } from './lib/storage/profile.ts'
   import { Saver } from './lib/storage/save.ts'
   import { type Slots, openSlots } from './lib/storage/slots.ts'
-  import { Game } from './lib/ui/game.svelte.ts'
+  import { Game, type GameEvent } from './lib/ui/game.svelte.ts'
+  import { playSound } from './lib/ui/sound.ts'
   import Table from './lib/ui/Table.svelte'
   import Tutorial from './lib/tutorial/Tutorial.svelte'
 
@@ -49,8 +50,12 @@
 
   function open(run: Run) {
     game?.destroy()
-    game = new Game(run, { onChange })
+    game = new Game(run, { onChange, onEvent })
     screen = 'game'
+  }
+
+  function onEvent(event: GameEvent) {
+    if (settings.sound) playSound(event)
   }
 
   function start() {
@@ -117,11 +122,15 @@
       {t.dialect}
       <input type="checkbox" checked={settings.dialect} onchange={(e) => set({ dialect: e.currentTarget.checked })} />
     </label>
+    <label class="row">
+      {t.sound}
+      <input type="checkbox" checked={settings.sound} onchange={(e) => set({ sound: e.currentTarget.checked })} />
+    </label>
     <button onclick={() => (screen = 'tutorial')}>{t.tutorial.open}</button>
     <button class="primary" onclick={() => (screen = 'start')}>{t.back}</button>
   </main>
 {:else if screen === 'tutorial'}
-  <Tutorial {t} onEnd={endTutorial} />
+  <Tutorial {t} {onEvent} onEnd={endTutorial} />
 {:else if screen === 'game' && game}
   <Table {game} {t} onMenu={() => (screen = 'start')} />
   {#if saveFailed}<p class="notice floating" role="alert">{t.saveFailed}</p>{/if}

@@ -11,7 +11,7 @@ export type GameEvent = 'play' | 'trick' | 'cheat' | 'close' | 'win' | 'lose' | 
 
 interface Options {
   onChange?: (run: Run) => void
-  onEvent?: (event: GameEvent, run: Run) => void
+  onEvent?: (event: GameEvent) => void
   opponent?: (view: View) => Move
 }
 
@@ -24,6 +24,8 @@ export class Game {
   /** The finished trick that is still lying on the table. */
   shown: Trick | null = $state.raw(null)
   quote: { kind: QuoteKind; pick: number } | null = $state.raw(null)
+  /** The latest event with a running number, so two equal ones in a row both show. */
+  event: { type: GameEvent; n: number } | null = $state.raw(null)
   myTurn = $derived.by(() => !this.shown && !this.run.over && !this.run.round.result && this.run.round.turn === 0)
   mood = $derived.by(() => moodOf(this.run.suspicion))
   #options: Options
@@ -77,7 +79,10 @@ export class Game {
 
   #react(before: Run, action: Action) {
     const { run } = this
-    const emit = (event: GameEvent) => this.#options.onEvent?.(event, run)
+    const emit = (type: GameEvent) => {
+      this.event = { type, n: (this.event?.n ?? 0) + 1 }
+      this.#options.onEvent?.(type)
+    }
     const trick = run.round.tricks.length > before.round.tricks.length ? run.round.tricks.at(-1)! : null
     if (trick) this.shown = trick
 

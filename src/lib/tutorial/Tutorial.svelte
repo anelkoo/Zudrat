@@ -1,11 +1,11 @@
 <script lang="ts">
   import { onDestroy } from 'svelte'
   import { type Texts } from '../i18n/de.ts'
-  import { Game } from '../ui/game.svelte.ts'
+  import { Game, type GameEvent } from '../ui/game.svelte.ts'
   import Table from '../ui/Table.svelte'
   import { LESSONS } from './lessons.ts'
 
-  let { t, onEnd }: { t: Texts; onEnd: (completed: boolean) => void } = $props()
+  let { t, onEvent, onEnd }: { t: Texts; onEvent: (event: GameEvent) => void; onEnd: (completed: boolean) => void } = $props()
 
   let part: keyof typeof LESSONS = $state('basics')
   let at = $state(0)
@@ -16,7 +16,7 @@
   // its own game: nothing here is saved or counts for the record
   function open(name: keyof typeof LESSONS) {
     const replies = [...LESSONS[name].replies]
-    return new Game(LESSONS[name].scene, { opponent: () => replies.shift()! })
+    return new Game(LESSONS[name].scene, { onEvent, opponent: () => replies.shift()! })
   }
 
   function next() {
@@ -53,8 +53,15 @@
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
   }
+  .stage {
+    overflow-y: auto;
+  }
+  /* leaves the room to the table, skipping replaces the menu */
+  .stage :global(header) {
+    display: none;
+  }
   aside {
-    min-height: 176px;
+    min-height: 164px;
     display: flex;
     flex-direction: column;
     gap: 4px;

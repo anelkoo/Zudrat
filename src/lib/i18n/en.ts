@@ -31,6 +31,7 @@ export const en: Texts = {
   hintWait: 'The opponent is thinking …',
   close: 'Close stock',
   closeAsk: (win, lose) => `Win ${win}, lose ${lose}. Tap again to close the stock.`,
+  closeBanner: 'CLOSED!',
   jack: 'Swap jack',
   tricks: { peek: 'Peek', swap: 'Change trump', ace: 'Ace up sleeve' },
   trickNeedsCard: 'Lift a card first.',
