@@ -9,8 +9,9 @@
   import { type Slots, openSlots } from './lib/storage/slots.ts'
   import { Game } from './lib/ui/game.svelte.ts'
   import Table from './lib/ui/Table.svelte'
+  import Tutorial from './lib/tutorial/Tutorial.svelte'
 
-  let screen: 'loading' | 'blocked' | 'start' | 'game' | 'options' = $state('loading')
+  let screen: 'loading' | 'blocked' | 'start' | 'game' | 'options' | 'tutorial' = $state('loading')
   let settings: Settings = $state({ ...DEFAULTS })
   let record = $state<GameRecord | null>(null)
   let newRecord = $state(false)
@@ -43,7 +44,7 @@
       notice = 'loadFailed'
     }
     if (run && !run.over) open(run)
-    else screen = 'start'
+    else screen = settings.tutorialDone ? 'start' : 'tutorial'
   })
 
   function open(run: Run) {
@@ -71,6 +72,12 @@
   function set(change: Partial<Settings>) {
     settings = { ...settings, ...change }
     slots?.put('settings', $state.snapshot(settings)).catch(() => (saveFailed = true))
+  }
+
+  function endTutorial(completed: boolean) {
+    set({ tutorialDone: true })
+    if (completed && !running) start()
+    else screen = 'start'
   }
 
   const running = $derived(game !== null && !game.run.over)
@@ -110,8 +117,11 @@
       {t.dialect}
       <input type="checkbox" checked={settings.dialect} onchange={(e) => set({ dialect: e.currentTarget.checked })} />
     </label>
+    <button onclick={() => (screen = 'tutorial')}>{t.tutorial.open}</button>
     <button class="primary" onclick={() => (screen = 'start')}>{t.back}</button>
   </main>
+{:else if screen === 'tutorial'}
+  <Tutorial {t} onEnd={endTutorial} />
 {:else if screen === 'game' && game}
   <Table {game} {t} onMenu={() => (screen = 'start')} />
   {#if saveFailed}<p class="notice floating" role="alert">{t.saveFailed}</p>{/if}
