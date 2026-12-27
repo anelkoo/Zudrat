@@ -21,15 +21,19 @@ Alle Tricks gehen nur, wenn du am Zug bist, und jeder höchstens einmal pro Zug.
 
 | Trick | Wirkung | Grundkosten |
 |---|---|---|
-| Spicken | Zeigt die oberste verdeckte Karte im Stock. Ist sie schon bekannt, die nächste. | 8 |
-| Trumpfwechsel | Die gewählte Handkarte wird heimlich gegen die offene Trumpfkarte getauscht. Ihre Farbe ist ab dann Trumpf. | 18 |
-| Ass im Ärmel | Die gewählte Handkarte verschwindet im Ärmel, dafür kommt das Ass derselben Farbe auf die Hand. Einmal pro Runde. | 22 |
+| Spicken | Zeigt die oberste verdeckte Karte im Stock. Ist sie schon bekannt, die nächste. | 6 |
+| Trumpfwechsel | Die gewählte Handkarte wird heimlich gegen die offene Trumpfkarte getauscht. Ihre Farbe ist ab dann Trumpf. | 12 |
+| Ass im Ärmel | Die gewählte Handkarte verschwindet im Ärmel, dafür kommt das Ass derselben Farbe auf die Hand. Einmal pro Runde. | 15 |
 
 Wirkung und Grundkosten sind **Annahmen**. Aus dem Plan stammen nur die Namen, die +35 beim doppelten Ass, der Abbau und das Wachstum pro Stage.
 
 - Ein verschwundenes Blatt ist für die Runde weg.
 - Liegen zwei gleiche Asse im selben Stich, gewinnt das zuerst gespielte. **Annahme**
 - Ein ehrlicher Stich ist einer, in dem du seit dem letzten Stich keinen Trick benutzt hast.
+
+### Balance
+
+Simulierte Runs (je 400, der Spieler zieht wie der Gegner): Wer brav spielt, kommt im Schnitt bis Stage 1,8. Wer mäßig schummelt und unter Verdacht 50 bleibt, bis 2,5. Wer immer schummelt, fliegt in rund 80 % der Fälle auf und kommt nur bis 1,6. Nachrechnen mit `npx vitest run --disable-console-intercept simulation`.
 
 ## Gegner
 
