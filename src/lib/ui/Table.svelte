@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { flip } from 'svelte/animate'
+  import { prefersReducedMotion } from 'svelte/motion'
+  import { fly } from 'svelte/transition'
   import { type Card, sameFace } from '../engine/cards.ts'
   import { CONFIG } from '../engine/config.ts'
   import { canClose, canSwapJack, closePreview, marriageValue, playedCards, score, stockSize } from '../engine/round.ts'
@@ -41,6 +44,29 @@
   let peeked = $derived(round.stock.filter((c) => round.peeked.includes(c.id)))
   let preview = $derived(closePreview(round, 0))
   const stake = CONFIG.stake * CONFIG.closeFactor
+
+  let root: HTMLElement
+  let banner = $state(false)
+  let ms = $derived(prefersReducedMotion.current ? 0 : 220)
+  // a finished trick slides over to whoever won it
+  let sweep = $derived(round.tricks.at(-1)?.winner === 0 ? 260 : -260)
+
+  $effect(() => {
+    if (!game.event) return
+    const { type } = game.event
+    const strength = type === 'caught' ? 10 : type === 'close' ? 6 : type === 'cheat' ? 2 : 0
+    if (strength && ms) {
+      const steps = [0, -1, 1, -0.7, 0.7, -0.3, 0].map((x) => ({ transform: `translateX(${x * strength}px)` }))
+      root.animate(steps, { duration: 350 })
+    }
+    if (type !== 'close') return
+    banner = true
+    const timer = setTimeout(() => (banner = false), 1300)
+    return () => {
+      clearTimeout(timer)
+      banner = false
+    }
+  })
 
   let hint = $derived.by(() => {
     if (asking === 'close') return t.closeAsk(euro(preview.win * stake), euro(preview.lose * stake))
@@ -93,7 +119,7 @@
   }
 </script>
 
-<div class="table">
+<div class="table" bind:this={root}>
   <header>
     <dl>
       <div><dt>{t.stage}</dt><dd>{run.stage}</dd></div>
@@ -120,7 +146,7 @@
     </div>
     <div class="played">
       {#each onTable as { card, mine } (card.id)}
-        <div class={['slot', { mine }]}><CardView {card} {t} /></div>
+        <div class={['slot', { mine }]} in:fly={{ y: mine ? 200 : -200, duration: ms }} out:fly={{ y: sweep, duration: ms }}><CardView {card} {t} /></div>
       {/each}
     </div>
     <div class="stock" aria-label="{t.stock}: {stockSize(round)}">
@@ -139,6 +165,8 @@
       </p>
     </div>
   </section>
+
+  {#if banner}<p class="banner" aria-hidden="true">{t.closeBanner}</p>{/if}
 
   <section class="cheating">
     <div class="meter" role="meter" aria-label={t.suspicion} aria-valuemin="0" aria-valuemax="100" aria-valuenow={run.suspicion}>
@@ -174,6 +202,8 @@
       {#each hand as card (card.id)}
         <button
           class={['handcard', { lifted: selected === card, forbidden: game.myTurn && !game.legal.includes(card) }]}
+          animate:flip={{ duration: ms }}
+          in:fly={{ x: 80, y: -220, duration: ms }}
           aria-pressed={selected === card}
           aria-disabled={!game.legal.includes(card)}
           onclick={() => tapCard(card)}
@@ -187,6 +217,7 @@
 
 <style>
   .table {
+    position: relative;
     container-type: size;
     height: 100%;
     display: grid;
@@ -364,6 +395,28 @@
     font-weight: 700;
   }
 
+  .banner {
+    position: absolute;
+    top: 38%;
+    left: 50%;
+    z-index: 3;
+    margin: 0;
+    padding: 6px 28px;
+    transform: translate(-50%, -50%) rotate(-7deg);
+    font: 700 min(15cqw, 68px) / 1.1 var(--display);
+    color: var(--paper);
+    background: var(--danger);
+    border: 4px solid var(--paper);
+    box-shadow: 0 8px 24px #000a;
+    animation: slam 0.25s cubic-bezier(0.2, 1.6, 0.4, 1);
+  }
+  @keyframes slam {
+    from {
+      opacity: 0;
+      transform: translate(-50%, -50%) rotate(-14deg) scale(2);
+    }
+  }
+
   .cheating {
     padding: 0 16px;
   }
@@ -448,6 +501,34 @@
     gap: 1cqw;
     padding-top: 16px;
     min-height: calc(var(--cw) * 1.5 + 16px);
+  }
+  @container (height < 520px) {
+    .scores {
+      gap: 4px;
+    }
+    .scores p {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 2px 8px;
+    }
+    .scores strong {
+      font-size: 18px;
+    }
+    .quote {
+      padding: 4px 10px;
+      font-size: 14px;
+    }
+    .opponent {
+      padding-top: 4px;
+    }
+    .middle {
+      margin: 4px 0;
+    }
+    .own {
+      padding-block: 0 8px;
+    }
   }
   .handcard {
     min-height: 0;

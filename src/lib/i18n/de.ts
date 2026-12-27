@@ -29,6 +29,7 @@ export const de = {
   hintWait: 'Der Gegner überlegt …',
   close: 'Zudrehen',
   closeAsk: (win: string, lose: string) => `Gewinn ${win}, Verlust ${lose}. Nochmal tippen zum Zudrehen.`,
+  closeBanner: 'ZUDREHT!',
   jack: 'Buben tauschen',
   tricks: { peek: 'Spicken', swap: 'Trumpfwechsel', ace: 'Ass im Ärmel' },
   trickNeedsCard: 'Dafür zuerst eine Karte anheben.',
