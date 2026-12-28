@@ -148,3 +148,18 @@ Wo dieser Abschnitt dem Prototyp-Plan oben widerspricht, gilt dieser Abschnitt. 
 - [x] Tests, Simulation, Balance
 - [x] Im Browser durchgespielt, Screenshots geprüft
 - [x] SUMMARY.md
+
+# Roguelike-Ausbau (Branch `feature/roguelike-expansion`)
+
+Baut auf dem Content-Update auf. Auswahl und Gründe stehen in RESEARCH.md.
+
+- [x] Recherche
+- [ ] Hausregeln für Bosse, Sieg nach Stage 9, Endlosmodus
+- [ ] Heimweg: Weg-Auswahl, Begegnungen, Wette
+- [ ] Packerl im Wirtshaus
+- [ ] Startpackl, Schwierigkeitsstufen, Seeds, Tagesrunde
+- [ ] Freischaltungen, Sammlung, Statistik
+- [ ] Grafiken, Texte in Deutsch und Englisch
+- [ ] Tests, Simulation, Balance
+- [ ] Im Browser durchgespielt, Screenshots geprüft
+- [ ] SUMMARY.md
