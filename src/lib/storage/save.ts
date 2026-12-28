@@ -1,12 +1,12 @@
-import { type Card, DECK, SUITS } from '../engine/cards.ts'
 import { CONFIG } from '../engine/config.ts'
-import { type Run } from '../engine/run.ts'
-import { type Trick, plainMods } from '../engine/round.ts'
+import { DRINK_IDS } from '../engine/drinks.ts'
+import { GUEST_IDS } from '../engine/guests.ts'
+import { type Run, dealRound, newRun, startRun } from '../engine/run.ts'
 import { assertValidRun } from '../engine/validate.ts'
 import { type Slots } from './slots.ts'
 
-/** Raise this whenever the shape of a run changes. Older saves need a step in migrate(). */
-export const VERSION = 4
+/** Raise this whenever the shape of a run changes. */
+export const VERSION = 5
 const KEYS = ['run-a', 'run-b'] as const
 
 interface Saved {
@@ -26,54 +26,21 @@ const sumOf = (version: number, seq: number, data: string) => checksum(`${versio
 
 type Old = any
 
-/** Version 1 had no guests and room for a single card in the sleeve. */
-function fromV1(old: Old): Old {
-  const { round } = old
-  const { result } = round
-  if (result) result.money = (result.winner === 0 ? 1 : -1) * result.points * 10 * (round.closed ? 2 : 1)
-  return {
-    ...old,
-    guests: [],
-    drinks: [],
-    freeTrick: false,
-    shop: null,
-    round: { ...round, sleeve: round.sleeve ? [round.sleeve] : [], mods: plainMods() },
-  }
-}
-
-/** Version 2 had the same opponent in every stage, and the sleeve held an ace of any suit. */
-function fromV2({ turnTricks, ...old }: Old): Old {
-  const { round } = old
-  const used = [round.hands.flat(), round.stock, round.trumpCard ?? [], round.lead ?? [], round.sleeve, round.tricks.flatMap((t: Trick) => t.cards)]
-    .flat()
-    .filter((c: Card) => c.id >= DECK.length)
-    .map((c: Card) => c.suit)
-  const left = (old.guests.includes('pickpocket') ? CONFIG.guests.aces : 1) - round.sleeve.length
-  return {
-    ...old,
-    foe: 'sepp',
-    met: ['sepp'],
-    round: {
-      ...round,
-      aces: SUITS.filter((suit) => !used.includes(suit)).slice(0, Math.max(0, left)),
-      cheated: turnTricks,
-    },
-  }
-}
-
-function migrate(version: number, run: Old): Run {
-  if (version < 2) run = fromV1(run)
-  if (version < 3) run = fromV2(run)
-  // version 3 knew fewer opponents, so some of their rules are missing
-  run.round.mods = { ...plainMods(), ...run.round.mods }
+/** Rounds of the versions before this one worked differently. Stage, money and table stay, the match starts again. */
+function migrate(old: Old): Run {
+  const run: Run = { ...newRun(old.rng.s), foe: 'sepp', cycle: startRun(old.rng.s).cycle, over: old.over }
+  for (const key of ['stage', 'money', 'suspicion', 'used', 'freeTrick'] as const) if (old[key] !== undefined) run[key] = old[key] as never
+  run.guests = GUEST_IDS.filter((g) => old.guests?.includes(g)).slice(0, CONFIG.maxGuests)
+  run.drinks = DRINK_IDS.filter((d) => old.drinks?.includes(d)).slice(0, CONFIG.maxDrinks)
+  dealRound(run)
   return run
 }
 
 function decode(raw: unknown): { seq: number; run: Run } | null {
   try {
     const { version, seq, data, sum } = raw as Saved
-    if (![1, 2, 3, VERSION].includes(version) || sum !== sumOf(version, seq, data)) return null
-    const run = migrate(version, JSON.parse(data))
+    if (![1, 2, 3, 4, VERSION].includes(version) || sum !== sumOf(version, seq, data)) return null
+    const run = version === VERSION ? JSON.parse(data) : migrate(JSON.parse(data))
     assertValidRun(run)
     return { seq, run }
   } catch {

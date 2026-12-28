@@ -1,4 +1,4 @@
-import { type Card, DECK, RANKS, SUITS, type Suit } from '../engine/cards.ts'
+import { type Card, DECK, RANKS, SUITS, type Suit, falseAce } from '../engine/cards.ts'
 import { type Move } from '../engine/opponent.ts'
 import { dealFrom } from '../engine/round.ts'
 import { type Action, type Run, newRun } from '../engine/run.ts'
@@ -31,8 +31,6 @@ const plays = (...codes: string[]): Step => ({
   wants: (a) => a.type === 'play' && codes.some((code) => card(code).id === a.card),
 })
 const reply = (code: string): Move => ({ type: 'play', card: card(code).id })
-/** The ace that comes out of the sleeve for this suit. */
-const falseAce = (suit: Suit) => DECK.length + SUITS.indexOf(suit)
 
 export const LESSONS: { basics: Lesson; cheating: Lesson } = {
   basics: {
@@ -57,7 +55,7 @@ export const LESSONS: { basics: Lesson; cheating: Lesson } = {
       { wants: (a) => a.type === 'peek' },
       { wants: (a) => a.type === 'swap' && a.card === card('dJ').id },
       { wants: (a) => a.type === 'ace' && a.card === card('cJ').id },
-      { wants: (a) => a.type === 'play' && a.card === falseAce('club'), mood: 'sly' },
+      { wants: (a) => a.type === 'play' && a.card === falseAce('club').id, mood: 'sly' },
       { mood: 'shocked' },
       { mood: 'happy' },
     ],

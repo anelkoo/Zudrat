@@ -1,44 +1,43 @@
-import { DECK, SUITS, type Suit, sameFace } from './cards.ts'
+import { type Suit, falseAce, sameFace } from './cards.ts'
 import { CONFIG } from './config.ts'
-import { has } from './guests.ts'
+import { cheatFactor, emit, perks, total } from './perks.ts'
 import { isLeading, playedCards, stockUsable } from './round.ts'
-import { type Run, raise, ruleOf } from './run.ts'
+import { type Run, raise } from './run.ts'
 
 /** peek: look at the stock. swap: trade a hand card for the open trump. ace: the ace up the sleeve. */
 export const TRICKS = ['peek', 'swap', 'ace'] as const
 export type TrickKind = (typeof TRICKS)[number]
 export type Trick = { type: 'peek' } | { type: 'swap'; card: number } | { type: 'ace'; card: number }
 
-export const attention = (stage: number, base: number) =>
-  Math.round(base * (1 + CONFIG.attentionPerStage * (stage - 1)))
+export const attention = (stage: number, base: number) => Math.round(base * (1 + CONFIG.attentionPerStage * (stage - 1)))
 
-const firstIsFree = (run: Run) => has(run, 'waitress') && run.round.mods.cheats === 0
+const isFree = (run: Run) => run.freeTrick || (run.round.mods.cheats === 0 && perks(run).some((p) => p.firstFree))
 
 /** The ace that would come out next, or null. Not one whose real twin is in the same hand. */
 export const sleeveAce = (run: Run): Suit | null =>
   run.round.aces.find((suit) => !run.round.hands[0].some((c) => sameFace(c, { suit, rank: 'A' }))) ?? null
 
 function foeFactor(run: Run, kind: TrickKind, cardId?: number): number {
-  const rule = ruleOf(run)
-  if (rule === 'granny') return CONFIG.foes.granny
-  if (rule !== 'dean' || kind === 'peek') return 1
-  const taken = kind === 'ace' ? sleeveAce(run) : run.round.trumpCard?.suit
-  const given = run.round.hands[0].find((c) => c.id === cardId)?.suit
-  return taken === 'heart' || given === 'heart' ? CONFIG.foes.dean : 1
+  const { mods, tricks, trumpCard, hands } = run.round
+  const taken = kind === 'ace' ? sleeveAce(run) : kind === 'swap' ? trumpCard?.suit : null
+  const given = kind === 'peek' ? null : hands[0].find((c) => c.id === cardId)?.suit
+  return (
+    mods.cheatFactor *
+    (taken === 'heart' || given === 'heart' ? mods.heartFactor : 1) *
+    (mods.cheats ? mods.repeatFactor : 1) *
+    (tricks.length >= CONFIG.foes.watchman.from ? mods.nightFactor : 1)
+  )
 }
 
 /** With some opponents the price depends on the hand card, so pass it once it is known. */
 export function trickCost(run: Run, kind: TrickKind, cardId?: number): number {
-  if (firstIsFree(run) || run.freeTrick) return 0
-  const { lookout, smuggler, poacher } = CONFIG.guests
-  const less = (has(run, 'lookout') ? lookout : 1) * (has(run, 'smuggler') && kind === 'swap' ? smuggler : 1)
-  const base = CONFIG.tricks[kind] * less * foeFactor(run, kind, cardId)
-  return attention(run.stage, base) + (has(run, 'poacher') ? poacher.suspicion : 0)
+  if (isFree(run)) return 0
+  return attention(run.stage, CONFIG.tricks[kind] * cheatFactor(run, kind) * foeFactor(run, kind, cardId)) + total(run, 'cheatPlus')
 }
 export const doubleAceCost = (run: Run) =>
-  attention(run.stage, has(run, 'cardsharp') ? CONFIG.guests.cardsharp : CONFIG.doubleAce)
+  attention(run.stage, Math.min(CONFIG.doubleAce, ...perks(run).map((p) => p.doubleAce ?? Infinity)))
 export const wouldCatch = (run: Run, kind: TrickKind, cardId?: number) =>
-  !has(run, 'lawyer') && run.suspicion + trickCost(run, kind, cardId) >= CONFIG.caughtAt
+  !perks(run).some((p) => p.saves) && run.suspicion + trickCost(run, kind, cardId) >= CONFIG.caughtAt
 
 /** The real ace of this suit is already on the table, so playing a second one gets noticed. */
 export const aceAlreadyPlayed = (run: Run, suit: Suit) => playedCards(run.round).some((c) => sameFace(c, { suit, rank: 'A' }))
@@ -91,14 +90,15 @@ export function doTrick(run: Run, trick: Trick) {
     const suit = sleeveAce(run)!
     r.aces = r.aces.filter((s) => s !== suit)
     r.sleeve.push(hand[at])
-    hand[at] = { id: DECK.length + SUITS.indexOf(suit), suit, rank: 'A' }
+    hand[at] = falseAce(suit)
   }
-  if (!firstIsFree(run)) run.freeTrick = false
-  if (has(run, 'poacher')) run.money += CONFIG.guests.poacher.money
-  if (run.foe === 'taxman') run.money -= CONFIG.foes.taxman
+  // the first free trick of a round does not use up the drink
+  if (r.mods.cheats || !perks(run).some((p) => p.firstFree)) run.freeTrick = false
+  run.money -= r.mods.tax
   r.mods.cheats++
   run.used[trick.type]++
   r.cheated.push(trick.type)
   run.honest = false
   raise(run, cost, trick.type)
+  if (!run.over) emit(run, { type: 'cheat', kind: trick.type })
 }

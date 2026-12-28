@@ -1,17 +1,25 @@
-import { type Card, DECK, SUITS, sameFace } from './cards.ts'
+import { type Card, EDITION_IDS, RANKS, SUITS, falseAce, isFalse, sameFace } from './cards.ts'
 import { CONFIG } from './config.ts'
 import { FOE_IDS, HOUSE_RULES } from './foes.ts'
-import { DRINK_IDS, GUEST_IDS } from './guests.ts'
+import { DRINK_IDS } from './drinks.ts'
+import { GUEST_IDS } from './guests.ts'
 import { type Run } from './run.ts'
+import { glassesOf, seatsOf } from './shop.ts'
+import { STOSS_IDS, pocketOf } from './stoss.ts'
 import { TRICKS } from './tricks.ts'
+import { VOUCHER_IDS } from './vouchers.ts'
 
 const fail = (why: string): never => {
   throw new Error(`invalid save: ${why}`)
 }
 
 function checkCard(c: Card) {
-  const real = DECK[c.id]
-  if (real ? !sameFace(real, c) : c.rank !== 'A' || SUITS[c.id - DECK.length] !== c.suit) fail('card')
+  if (!SUITS.includes(c.suit) || !RANKS.includes(c.rank) || !Number.isInteger(c.id)) fail('card')
+  if (c.edition !== undefined && !EDITION_IDS.includes(c.edition)) fail('edition')
+  if (isFalse(c) && !(sameFace(c, falseAce(c.suit)) && c.id === falseAce(c.suit).id)) fail('false ace')
+}
+const among = <T>(all: readonly T[], some: readonly T[], what: string) => {
+  if (!some.every((x) => all.includes(x))) fail(what)
 }
 
 /** Throws unless the state could have come out of step(). */
@@ -20,16 +28,25 @@ export function assertValidRun(run: Run) {
   if (!numbers.every(Number.isInteger)) fail('number')
   if (run.stage < 1 || run.suspicion < 0 || run.suspicion > CONFIG.caughtAt || run.match.length !== 2) fail('range')
   if (![0, 1].includes(run.forehand) || typeof run.honest !== 'boolean') fail('run')
-  if (![run.foe, ...run.met].every((foe) => FOE_IDS.includes(foe))) fail('foe')
+  among(FOE_IDS, [run.foe, ...run.cycle], 'foe')
+  if (new Set(run.cycle).size !== run.cycle.length) fail('cycle')
   if (run.over && run.over.reason !== 'lost' && run.over.reason !== 'caught') fail('over')
 
-  if (run.guests.length > CONFIG.maxGuests || new Set(run.guests).size !== run.guests.length) fail('guests')
-  if (![...run.guests, ...(run.shop?.guests ?? [])].every((g) => GUEST_IDS.includes(g))) fail('guests')
-  if (run.drinks.length > CONFIG.maxDrinks || ![...run.drinks, ...(run.shop?.drinks ?? [])].every((d) => DRINK_IDS.includes(d))) fail('drinks')
+  among(GUEST_IDS, [...run.guests, ...(run.shop?.guests ?? []), ...(Object.keys(run.grown) as (typeof GUEST_IDS)[number][])], 'guests')
+  among(DRINK_IDS, [...run.drinks, ...(run.shop?.drinks ?? [])], 'drinks')
+  among(STOSS_IDS, [...run.stoss, ...(run.shop?.stoss ?? [])], 'second pack')
+  among(VOUCHER_IDS, [...run.vouchers, ...(run.shop?.voucher ? [run.shop.voucher] : [])], 'vouchers')
+  if (new Set(run.guests).size !== run.guests.length || new Set(run.vouchers).size !== run.vouchers.length) fail('twice')
+  if (run.guests.length > seatsOf(run) || run.drinks.length > glassesOf(run) || run.stoss.length > pocketOf(run)) fail('too many')
   if (typeof run.freeTrick !== 'boolean' || (run.shop && !Number.isInteger(run.shop.rerolls))) fail('shop')
 
+  run.deck.forEach(checkCard)
+  if (run.deck.length < CONFIG.minDeck || run.deck.length > CONFIG.maxDeck) fail('pack size')
+  if (new Set(run.deck.map((c) => c.id)).size !== run.deck.length || run.deck.some((c) => isFalse(c) || c.id >= run.nextId)) fail('pack')
+
   const r = run.round
-  if (![r.mods.head, r.mods.stake, r.mods.points, r.mods.cheats, r.mods.foeHead, r.mods.target].every(Number.isInteger)) fail('mods')
+  if (![r.mods.head, r.mods.stake, r.mods.points, r.mods.cheats, r.mods.foeHead, r.mods.target, r.mods.foeTarget].every(Number.isInteger)) fail('mods')
+  if (![r.bonus.points, r.bonus.add, r.bonus.mult, r.mods.multShare, r.mods.marriage].every(Number.isFinite) || !Array.isArray(r.log)) fail('bonus')
   const { away, banned, curse, deadSuit, hidden } = r.mods
   if (away !== null && !GUEST_IDS.includes(away)) fail('away')
   if (banned !== null && !TRICKS.includes(banned)) fail('banned')
@@ -46,11 +63,19 @@ export function assertValidRun(run: Run) {
 
   const cards = [...r.hands.flat(), ...r.stock, ...r.tricks.flatMap((t) => t.cards)]
   for (const c of [r.trumpCard, r.lead]) if (c) cards.push(c)
-  cards.push(...r.sleeve)
+  cards.push(...r.sleeve, ...r.ashes)
   cards.forEach(checkCard)
-  // every ace from the sleeve is one card on top of the twenty
-  if (cards.length !== DECK.length + r.sleeve.length) fail('card count')
   if (new Set(cards.map((c) => c.id)).size !== cards.length) fail('duplicate card')
-  const missing = r.hands[r.turn].length - r.hands[1 - r.turn].length
-  if (!r.result && !run.over && (missing !== (r.lead ? 1 : 0) || !r.hands[r.turn].length)) fail('hand size')
+  if (cards.filter(isFalse).length !== r.sleeve.length) fail('sleeve')
+  if (run.shop || r.result || run.over) return
+
+  // while a round is on, the pack is what lies around, apart from cards that burnt
+  const byId = new Map(cards.map((c) => [c.id, c]))
+  for (const c of run.deck) {
+    const here = byId.get(c.id)
+    if (!here || !sameFace(here, c) || here.edition !== c.edition) fail('card missing')
+  }
+  const burnt = [...r.ashes, ...r.tricks.flatMap((t) => t.cards.filter((c) => c.edition === 'singed'))]
+  for (const c of cards) if (!isFalse(c) && !run.deck.some((d) => d.id === c.id) && !burnt.includes(c)) fail('card count')
+  if (r.hands.some((hand, p) => hand.length > CONFIG.maxHand || (!hand.length && !(r.lead && r.turn !== p)))) fail('hand size')
 }

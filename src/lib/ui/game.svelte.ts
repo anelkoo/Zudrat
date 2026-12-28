@@ -1,6 +1,6 @@
-import { type Card, sameFace } from '../engine/cards.ts'
+import { type Card } from '../engine/cards.ts'
 import { type Move, type View, choose, viewFor } from '../engine/opponent.ts'
-import { type Trick, legalCards, playedCards } from '../engine/round.ts'
+import { type Trick, legalCards, revealsTwin } from '../engine/round.ts'
 import { type Action, type Run, step } from '../engine/run.ts'
 import { type Texts, type QuoteKind } from '../i18n/de.ts'
 
@@ -16,10 +16,10 @@ interface Options {
 }
 
 const moodOf = (suspicion: number) => (suspicion >= 90 ? 3 : suspicion >= 70 ? 2 : suspicion >= 40 ? 1 : 0)
-/** An ace whose twin is already on the table. */
+/** The false ace and the real one meet. */
 function playsTwin({ round }: Run, id: number): boolean {
   const card = round.hands[round.turn].find((c) => c.id === id)
-  return card?.rank === 'A' && playedCards(round).some((c) => sameFace(c, card))
+  return card !== undefined && revealsTwin(round, card)
 }
 
 const MOOD_QUOTES = ['calm', 'wary', 'alert', 'furious'] as const
@@ -96,6 +96,7 @@ export class Game {
     else if (action.type === 'play') emit(trick ? 'trick' : 'play')
     else if (action.type === 'peek' || action.type === 'swap' || action.type === 'ace') emit('cheat')
     else if (action.type === 'drink') emit('drink')
+    else if (action.type === 'stoss') emit('cheat')
     else if (action.type !== 'jack' && action.type !== 'next') return emit('coin')
 
     const marriage = run.round.marriages.length > before.round.marriages.length && run.round.marriages.at(-1)

@@ -1,18 +1,19 @@
 <script lang="ts">
-  import { type Face } from '../engine/cards.ts'
+  import { type EditionId, type Face } from '../engine/cards.ts'
   import { type Texts } from '../i18n/de.ts'
   import court from '../../assets/court.png'
+  import EditionMark from './EditionMark.svelte'
   import Sprite from './Sprite.svelte'
   import SuitIcon from './SuitIcon.svelte'
 
   /** Without a card it shows the back. */
-  let { card, t }: { card?: Face | null; t: Texts } = $props()
+  let { card, t }: { card?: (Face & { edition?: EditionId }) | null; t: Texts } = $props()
   const COURT = ['K', 'Q', 'J']
   let red = $derived(card?.suit === 'heart' || card?.suit === 'diamond')
 </script>
 
 {#if card}
-  <span class="card" role="img" aria-label="{t.suits[card.suit]} {t.ranks[card.rank]}">
+  <span class="card" role="img" aria-label="{t.suits[card.suit]} {t.ranks[card.rank]}{card.edition ? `, ${t.editions[card.edition].name}` : ''}">
     <span class={['corner', { red }]}>
       {t.letters[card.rank]}<SuitIcon suit={card.suit} />
     </span>
@@ -21,6 +22,7 @@
     {:else}
       <span class="big"><SuitIcon suit={card.suit} /></span>
     {/if}
+    {#if card.edition}<EditionMark edition={card.edition} />{/if}
   </span>
 {:else}
   <span class="card back"></span>

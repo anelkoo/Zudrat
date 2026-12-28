@@ -130,3 +130,21 @@ Jede Karte hat eine eigene ID, denn durch das Ass im Ärmel gibt es dieselbe Kar
 
 - **Unsignierte `.ipa`:** Tauri erwartet eine Signatur, der Build braucht einen Umweg. Hakt er, blockiert das die anderen Installer nicht.
 - **Balance:** Alle Zahlen sind Startwerte in `config.ts`, bis Schritt 5 sie prüft.
+
+# Content-Update (Branch `feature/content-update`)
+
+Wo dieser Abschnitt dem Prototyp-Plan oben widerspricht, gilt dieser Abschnitt. Gründe stehen in DECISIONS.md.
+
+- [x] Engine: Ereignisse, Multi, eigenes Deck pro Run, ungleiche Handgrößen, doppelte Karten
+- [x] 52 Stammgäste mit Seltenheit
+- [x] 30 Gegner, Zyklus ohne Wiederholung, gespeichert
+- [x] Zweiter Stoß (Verbrauchskarten)
+- [x] Editionen
+- [x] Gutscheine
+- [x] Alte Spielstände übernehmen
+- [x] Texte Deutsch und Englisch
+- [x] Grafiken und MISSING_ART.md
+- [x] Oberfläche: neue Stammtisch-Auswahl, Stoß, Editionen, Gutscheine
+- [x] Tests, Simulation, Balance
+- [x] Im Browser durchgespielt, Screenshots geprüft
+- [x] SUMMARY.md

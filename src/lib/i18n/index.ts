@@ -12,4 +12,7 @@ export function textsFor(settings: Settings, device?: string): Texts {
   return settings.dialect ? { ...de, quotes: dialect } : de
 }
 
-export const euro = (n: number, sign = false) => `${n < 0 ? '−' : sign ? '+' : ''}${Math.abs(n)} €`
+export const euro = (n: number, sign = false) => `${n < 0 ? '−' : sign ? '+' : ''}${Math.abs(n)}\u00a0€`
+
+/** At most two decimals, with a comma in German. */
+export const number = (n: number, t: Texts) => String(Math.round(n * 100) / 100).replace('.', t === en ? '.' : ',')

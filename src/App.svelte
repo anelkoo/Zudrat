@@ -1,11 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { isBoss, rewardFor } from './lib/engine/foes.ts'
-  import { matchWinner, startRun } from './lib/engine/run.ts'
+  import { rewardFor } from './lib/engine/config.ts'
+  import { type FoeId } from './lib/engine/foes.ts'
+  import { cycleAfter, matchWinner, startRun } from './lib/engine/run.ts'
+  import { pocketOf } from './lib/engine/stoss.ts'
   import { type Run } from './lib/engine/run.ts'
   import { euro, languageOf, textsFor } from './lib/i18n/index.ts'
   import { claimWindow } from './lib/storage/lock.ts'
-  import { DEFAULTS, type GameRecord, type Settings, isBetter, loadRecord, loadSettings } from './lib/storage/profile.ts'
+  import { DEFAULTS, type GameRecord, type Settings, isBetter, loadCycle, loadRecord, loadSettings } from './lib/storage/profile.ts'
   import { Saver } from './lib/storage/save.ts'
   import { type Slots, openSlots } from './lib/storage/slots.ts'
   import { Game, type GameEvent } from './lib/ui/game.svelte.ts'
@@ -24,6 +26,8 @@
   let saveFailed = $state(false)
   let askNew = $state(false)
   let slots: Slots | null = null
+  /** Who has not played yet, for the next run. */
+  let cycle: FoeId[] | undefined
   let saver: Saver | null = null
 
   let t = $derived(textsFor(settings))
@@ -40,6 +44,7 @@
       slots = await openSlots()
       settings = await loadSettings(slots)
       record = await loadRecord(slots)
+      cycle = await loadCycle(slots)
       saver = new Saver(slots, (failed) => (saveFailed = failed))
       const loaded = await saver.load()
       run = loaded.run
@@ -64,15 +69,18 @@
   function start() {
     // giving up a run counts too
     if (game && !game.run.over) keepRecord(game.run)
-    const run = startRun(crypto.getRandomValues(new Int32Array(1))[0])
+    const run = startRun(crypto.getRandomValues(new Int32Array(1))[0], cycle)
     newRecord = askNew = false
     notice = null
-    saver?.save(run)
+    onChange(run)
     open(run)
   }
 
   function onChange(run: Run) {
     saver?.save(run)
+    const rest = cycleAfter(run)
+    if (rest.length !== cycle?.length) slots?.put('cycle', rest).catch(() => (saveFailed = true))
+    cycle = rest
     if (run.over) keepRecord(run)
   }
 
@@ -175,13 +183,14 @@
     <div class="shade">
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="round-title">
         <h2 id="round-title">{result.winner === 0 ? t.roundWon : t.roundLost}</h2>
-        <p>{result.reason === 'target' && result.winner === 1 ? t.targetLost : result.reason === 'target' ? t.reached(game.run.round.mods.target) : t.reason[result.reason]}</p>
+        <p>{result.reason === 'target' && result.winner === 1 ? t.targetLost(game.run.round.mods.foeTarget) : result.reason === 'target' ? t.reached(game.run.round.mods.target) : t.reason[result.reason]}</p>
         <p class="total">
           {t.gamePoints(result.points)}, {euro(result.money!, true)}
         </p>
         <p>{t.match} {game.run.match[0]} : {game.run.match[1]}</p>
         {#if matchWinner(game.run) === 0}
-          {#if isBoss(game.run.foe)}<p>{t.bossBeaten(euro(rewardFor(game.run.foe)))}</p>{/if}
+          {#if rewardFor(game.run.stage)}<p>{t.bossBeaten(euro(rewardFor(game.run.stage)))}</p>{/if}
+          {#if (rewardFor(game.run.stage) || !game.run.match[1]) && game.run.stoss.length < pocketOf(game.run)}<p>{t.stossWon}</p>{/if}
           <p>{t.matchWon(game.run.stage + 1)}</p>
         {/if}
         <!-- svelte-ignore a11y_autofocus -->

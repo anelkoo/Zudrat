@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { DECK, type Rank, type Suit } from './cards.ts'
+import { DECK, type Rank, type Suit, falseAce } from './cards.ts'
 import { CONFIG } from './config.ts'
 import { viewFor } from './opponent.ts'
 import { type Round, dealFrom, marriageValue } from './round.ts'
@@ -90,7 +90,7 @@ test('no cheating while answering a card', () => {
 
 test('the sleeve holds an ace of a drawn suit, whatever card is given for it', () => {
   const run = step(setup(), { type: 'ace', card: cQ.id })
-  expect(run.round.hands[0].filter((c) => c.rank === 'A')).toEqual([{ id: 20, suit: 'heart', rank: 'A' }])
+  expect(run.round.hands[0].filter((c) => c.rank === 'A')).toEqual([falseAce('heart')])
   expect(run.round).toMatchObject({ sleeve: [cQ], aces: [] })
   const suits = new Set(Array.from({ length: 60 }, (_, seed) => newRun(seed).round.aces.join()))
   expect(suits).toEqual(new Set(['heart', 'diamond', 'spade', 'club']))
@@ -140,7 +140,7 @@ test('an honest trick lowers suspicion, one after cheating does not', () => {
 })
 
 test('costs grow with the stage and are rounded', () => {
-  expect(trickCost(setup({ stage: 3 }), 'peek')).toBe(Math.round(CONFIG.tricks.peek * 1.3))
+  expect(trickCost(setup({ stage: 3 }), 'peek')).toBe(Math.round(CONFIG.tricks.peek * (1 + 2 * CONFIG.attentionPerStage)))
 })
 
 test('suspicion 100 ends the run at once', () => {
@@ -155,7 +155,7 @@ test('getting caught beats reaching 66 with the same card', () => {
   const run = setup({ suspicion: 70 })
   run.round.tricks.push({ leader: 0, winner: 0, cards: [hA, h10] })
   run.round.marriages.push({ player: 0, suit: 'club', points: 40 })
-  const fake = { id: 20, suit: 'heart', rank: 'A' } as const
+  const fake = falseAce('heart')
   Object.assign(run.round, { hands: [[fake], []], lead: hK })
   const end = step(run, { type: 'play', card: fake.id })
   expect(end.over).toEqual({ reason: 'caught', by: 'doubleAce' })
@@ -166,7 +166,7 @@ test('getting caught beats reaching 66 with the same card', () => {
 test('winning the match lowers suspicion by 30 and the next stage starts at 0:0', () => {
   const run = setup({ suspicion: 50, match: [2, 1] })
   run.round.tricks.push({ leader: 0, winner: 0, cards: [card('spade', 'A'), card('spade', 'Q')] })
-  run.round.marriages.push({ player: 0, suit: 'club', points: 60 })
+  run.round.marriages.push({ player: 0, suit: 'club', points: 50 })
   run.round.hands[0][0] = card('diamond', 'A')
   run.round.turn = 0
   let end = step(run, { type: 'play', card: card('diamond', 'A').id })
@@ -179,7 +179,7 @@ test('winning the match lowers suspicion by 30 and the next stage starts at 0:0'
 
 test('the opponent sees neither the sleeve nor the id of a false ace', () => {
   const run = step(setup(), { type: 'ace', card: hJ.id })
-  const view = viewFor(step(run, { type: 'play', card: 20 }).round, 1)
+  const view = viewFor(step(run, { type: 'play', card: falseAce('heart').id }).round, 1)
   expect(view.lead).toEqual({ suit: 'heart', rank: 'A' })
   expect(JSON.stringify(view)).not.toMatch(/sleeve|peeked|aces/)
 })

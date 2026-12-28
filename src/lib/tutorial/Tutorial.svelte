@@ -84,7 +84,7 @@
   }
   @media (max-height: 700px) {
     aside {
-      padding-top: 4px;
+      padding-top: 2px;
     }
     .says {
       --figure: 72px;

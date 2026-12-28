@@ -61,7 +61,7 @@ test('a card that may not be played says why', () => {
 test('a marriage without a trick counts later', () => {
   const r = round('hK hQ dA d10 cJ', 'hA hJ s10 sK dK', 'sJ', 'cA c10 cK')
   trick(r, 'hQ', 'hA')
-  expect(r.marriages).toEqual([{ player: 0, suit: 'heart', points: 20 }])
+  expect(r.marriages).toEqual([{ player: 0, suit: 'heart', points: 20, cards: [id('hQ'), id('hK')] }])
   expect(score(r, 0)).toBe(0)
   trick(r, 'dK', 'dA')
   expect(score(r, 0)).toBe(20 + 11 + 4)
