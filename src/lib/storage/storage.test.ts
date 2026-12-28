@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { expect, test, vi } from 'vitest'
-import { simulate } from '../engine/bot.ts'
+import { onTheWay, simulate } from '../engine/bot.ts'
 import { CONFIG } from '../engine/config.ts'
 import { choose, viewFor } from '../engine/opponent.ts'
 import { type Run, newRun, step } from '../engine/run.ts'
@@ -15,8 +15,9 @@ function memory(): Slots & { data: Map<string, any> } {
   const data = new Map<string, any>()
   return { data, get: async (k) => structuredClone(data.get(k)), put: async (k, v) => void data.set(k, structuredClone(v)) }
 }
+/** The next step without looking around: leaves the tavern and takes the first way. */
 const advance = (run: Run) =>
-  step(run, run.round.result ? { type: 'next' } : choose(viewFor(run.round, run.round.turn)))
+  step(run, run.pack ? { type: 'leavePack' } : run.way ? onTheWay(run, 0) : run.round.result ? { type: 'next' } : choose(viewFor(run.round, run.round.turn)))
 const runs = (count: number) => {
   const out = [newRun(3)]
   while (out.length < count) out.push(advance(out.at(-1)!))
@@ -60,7 +61,7 @@ test.each([
 
 test.each([1, 2, 3, 4])('a version %i save keeps stage, money and table, the match starts again', async (version) => {
   const old: any = { ...newRun(3), stage: 5, money: 70, suspicion: 42, match: [2, 1], met: ['sepp'], turnTricks: [] }
-  for (const key of ['deck', 'nextId', 'grown', 'stoss', 'vouchers', 'cycle']) delete old[key]
+  for (const key of ['seed', 'mode', 'start', 'level', 'way', 'pack', 'bet', 'bossRule', 'won', 'lastMeeting', 'deck', 'nextId', 'grown', 'stoss', 'vouchers', 'cycle']) delete old[key]
   if (version > 1) Object.assign(old, { guests: ['crowd', 'priest', 'couple', 'loafer', 'tither', 'banker', 'seer'], drinks: ['tea'] })
   else for (const key of ['guests', 'drinks', 'freeTrick', 'shop']) delete old[key]
   const data = JSON.stringify(old)
@@ -76,6 +77,17 @@ test.each([1, 2, 3, 4])('a version %i save keeps stage, money and table, the mat
   const next = advance(run!)
   await new Saver(slots).save(next)
   assertValidRun(next)
+})
+
+test('a save of the content update goes on in the same round', async () => {
+  const run = newRun(4)
+  const old: any = structuredClone(run)
+  for (const key of ['seed', 'mode', 'start', 'level', 'way', 'pack', 'bet', 'bossRule', 'won', 'lastMeeting']) delete old[key]
+  for (const key of ['dry', 'noEditions']) delete old.round.mods[key]
+  const data = JSON.stringify(old)
+  const slots = memory()
+  slots.data.set('run-a', { version: 5, seq: 1, data, sum: checksum(`5|1|${data}`) })
+  expect((await new Saver(slots).load()).run).toEqual({ ...run, seed: run.rng.s })
 })
 
 test('a run with everything in it is the same after loading, in the middle of a round and in the tavern', async () => {

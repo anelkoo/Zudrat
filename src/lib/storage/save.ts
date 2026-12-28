@@ -1,12 +1,13 @@
 import { CONFIG } from '../engine/config.ts'
 import { DRINK_IDS } from '../engine/drinks.ts'
 import { GUEST_IDS } from '../engine/guests.ts'
+import { plainMods } from '../engine/round.ts'
 import { type Run, dealRound, newRun, startRun } from '../engine/run.ts'
 import { assertValidRun } from '../engine/validate.ts'
 import { type Slots } from './slots.ts'
 
 /** Raise this whenever the shape of a run changes. */
-export const VERSION = 5
+export const VERSION = 6
 const KEYS = ['run-a', 'run-b'] as const
 
 interface Saved {
@@ -28,6 +29,8 @@ type Old = any
 
 /** Rounds of the versions before this one worked differently. Stage, money and table stay, the match starts again. */
 function migrate(old: Old): Run {
+  // version 5 only lacks what came later
+  if (old.deck) return { ...newRun(old.rng.s), ...old, round: { ...old.round, mods: { ...plainMods(), ...old.round.mods } }, shop: old.shop && { pack: null, ...old.shop } }
   const run: Run = { ...newRun(old.rng.s), foe: 'sepp', cycle: startRun(old.rng.s).cycle, over: old.over }
   for (const key of ['stage', 'money', 'suspicion', 'used', 'freeTrick'] as const) if (old[key] !== undefined) run[key] = old[key] as never
   run.guests = GUEST_IDS.filter((g) => old.guests?.includes(g)).slice(0, CONFIG.maxGuests)
@@ -39,7 +42,7 @@ function migrate(old: Old): Run {
 function decode(raw: unknown): { seq: number; run: Run } | null {
   try {
     const { version, seq, data, sum } = raw as Saved
-    if (![1, 2, 3, 4, VERSION].includes(version) || sum !== sumOf(version, seq, data)) return null
+    if (![1, 2, 3, 4, 5, VERSION].includes(version) || sum !== sumOf(version, seq, data)) return null
     const run = version === VERSION ? JSON.parse(data) : migrate(JSON.parse(data))
     assertValidRun(run)
     return { seq, run }

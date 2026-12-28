@@ -3,6 +3,7 @@ import { EDITIONS } from './editions.ts'
 import { GUESTS, type GuestId, has } from './guests.ts'
 import { type Trick } from './round.ts'
 import { type Run, calm, raise } from './run.ts'
+import { LEVELS, STARTS, levelRules } from './starts.ts'
 import { burn, giveStoss } from './stoss.ts'
 import { type TrickKind } from './tricks.ts'
 import { VOUCHERS } from './vouchers.ts'
@@ -84,10 +85,23 @@ export interface Perk {
   offers?: number
   /** Raises the limit of the interest. */
   interest?: number
+
+  // mostly from starts and levels
+  /** Factor for what the human needs. */
+  target?: number
+  /** Extra points for the opponent. */
+  foeHead?: number
+  /** Honest tricks do not lower suspicion. */
+  noCalm?: true
+  noInterest?: true
+  /** Added to what a won match takes from the suspicion. */
+  matchCalm?: number
+  /** Bosses are this much harder. */
+  bossLevel?: number
 }
 
 export function perks(run: Run): Perk[] {
-  return [...run.guests.filter((g) => has(run, g)).map((g) => GUESTS[g]), ...run.vouchers.map((v) => VOUCHERS[v])]
+  return [STARTS[run.start], ...levelRules(run.level).map((l) => LEVELS[l]), ...run.vouchers.map((v) => VOUCHERS[v]), ...run.guests.filter((g) => has(run, g)).map((g) => GUESTS[g])]
 }
 type Counted = { [K in keyof Perk]-?: Perk[K] extends number | undefined ? K : never }[keyof Perk]
 export const total = (run: Run, key: Counted) => perks(run).reduce((sum, p) => sum + (p[key] ?? 0), 0)
@@ -139,18 +153,20 @@ export function trickTaken(run: Run, trick: Trick, honest: boolean) {
   const n = r.tricks.length
   if (n <= r.mods.deadTricks) return
   const won = trick.winner === 0
+  const editionOf = (card: Card) => (r.mods.noEditions ? undefined : card.edition)
   if (won) {
     const first = r.tricks.slice(r.mods.deadTricks).filter((t) => t.winner === 0).length === 1
     for (const card of trick.cards) {
-      const again = (card.edition === 'stamped' ? 1 : 0) + (first && has(run, 'twins') ? 1 : 0)
-      if (again) give(run, card.edition === 'stamped' ? 'stamped' : 'twins', { points: again * worth(run, card) })
+      const again = (editionOf(card) === 'stamped' ? 1 : 0) + (first && has(run, 'twins') ? 1 : 0)
+      if (again) give(run, editionOf(card) === 'stamped' ? 'stamped' : 'twins', { points: again * worth(run, card) })
       for (let i = 0; i <= again; i++) {
-        if (card.edition) give(run, card.edition, EDITIONS[card.edition].won)
+        const edition = editionOf(card)
+        if (edition) give(run, edition, EDITIONS[edition].won)
         emit(run, { type: 'card', card, trump: card.suit === r.trump })
       }
     }
   } else
-    for (const card of trick.cards.filter((c) => c.edition === 'singed')) {
+    for (const card of trick.cards.filter((c) => editionOf(c) === 'singed')) {
       give(run, 'singed', EDITIONS.singed.lost)
       burn(run, card.id)
     }

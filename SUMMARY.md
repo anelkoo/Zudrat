@@ -1,17 +1,21 @@
-# Content-Update: Zusammenfassung
+# Roguelike-Ausbau: Zusammenfassung
 
-Branch `feature/content-update`, ausgehend vom Stand mit dem Kiebitz. `main` ist unverändert.
+Branch `feature/roguelike-expansion`, aufgebaut auf dem fertigen `feature/content-update`. `main` ist unverändert. Die Gründe für die Auswahl stehen in [RESEARCH.md](RESEARCH.md).
 
-## Was neu ist
+## Neu in diesem Branch
 
-- **Multi:** Dein Punktestand ist jetzt Punkte × Multi. Dafür steigt dein Ziel mit der Stage (66, 70, 76 …), der Gegner braucht weiter 66.
-- **52 Stammgäste** in vier Seltenheiten, 32 davon neu. Es gibt +Multi, ×Multi, Punkte, Geld, Ansagen, Zudrehen, wachsende und riskante Gäste. Wer am Tisch reagiert, wird mit seinem Beitrag angezeigt.
-- **30 Gegner**, 13 davon neu, jeder mit eigener Regel oder Spielweise. Keiner wiederholt sich, bevor alle dran waren, auch über Runs und Neustarts hinweg. Jede Regel hat vier Stärken je nach Stage.
-- **Zweiter Stoß:** 19 Karten zum Einmal-Einsetzen, am Tisch und im Wirtshaus. Es gibt sie zu kaufen, für Bosse und für Matches ohne verlorenen Siegpunkt.
-- **7 Editionen** für Spielkarten, am Muster und Zeichen erkennbar. Antippen erklärt sie.
-- **16 Gutscheine** für den ganzen Run.
-- **Neues Wirtshaus:** Dein Stammtisch mit freien Plätzen ist immer oben zu sehen, das Angebot sind große Karten, unten steht groß, was die gewählte Karte macht.
-- **„Dein Run“:** Tipp am Tisch oben auf deine Gäste (oder das Kartensymbol). Dort stehen Gäste, Gutscheine und dein ganzer Stoß.
+- **Heimweg:** Nach dem Wirtshaus wählst du 1 aus 3 Wegen. Es gibt 12 Begegnungen, ein Bankerl, eine Wette und die Tante mit dem Packerl. Bei jeder Antwort steht, was sie bringt.
+- **Hausregeln:** Jeder Boss hat zusätzlich eine von 10 Regeln, sichtbar schon im Wirtshaus.
+- **Sieg und Endlosmodus:** Der Endboss in Stage 9 ist das Ziel. Danach heimgehen oder weiterspielen.
+- **Packerl:** 1 aus 3 Gästen, Stoßkarten oder veredelten Spielkarten.
+- **8 Startpackl** und **7 Stufen**, die man sich erspielt.
+- **Seeds:** Jeden Run kann man wiederholen oder weitergeben, auch ein Wort geht als Seed.
+- **Tagesrunde:** jeden Tag ein Run, der für alle gleich ist.
+- **Sammlung und Statistik.**
+
+## Vom Content-Update dabei
+
+52 Stammgäste, 30 Gegner ohne Wiederholung, 19 Stoßkarten, 7 Editionen, 16 Gutscheine, das neue Wirtshaus und der Multi.
 
 ## Starten und testen
 
@@ -28,16 +32,18 @@ Alle Regeln und Zahlen stehen in [REGELN.md](REGELN.md), Entscheidungen in [DECI
 
 ## Was geprüft ist
 
-- 239 Tests: jeder Gast, jeder Gegner, jede Stoßkarte, jede Edition, jeder Gutschein, der Zyklus über 90 Gegner, doppelte Karten, 6 Handkarten, Speichern und Laden.
-- 150 simulierte Runs, nach jedem Zug auf gültigen Zustand geprüft, dazu über 1500 Runs für die Balance: kein Absturz, keine Endlosschleife.
-- 40 Runs über die echte Oberfläche durchgetippt (Chromium, 360 × 640 bis 412 × 892), mit Neuladen mitten im Spiel, dazu das ganze Tutorial in Deutsch und Englisch.
+- 299 Tests: alles aus dem Content-Update, dazu jede Hausregel, jede Antwort am Heimweg, jedes Startpackl, jede Stufe, Packerl, Sieg, Seeds, Tagesrunde, Freischaltungen und die Übernahme älterer Spielstände.
+- 150 simulierte Runs, nach jedem Zug auf gültigen Zustand geprüft, dazu mehrere Tausend für die Balance und je 200 pro Startpackl und Stufe: kein Absturz, keine Endlosschleife.
+- 24 Runs über die echte Oberfläche durchgetippt (Chromium, 360 × 640 und 390 × 844), 14 davon ab einer späteren Stage mit starkem Tisch, mit Neuladen mitten im Spiel. Alle neuen Bildschirme per Screenshot angesehen.
 
 ## Bekannte Probleme
 
 - **Nicht auf echten Geräten getestet**, nur im simulierten Handyformat. Die Installer (Tauri) habe ich nicht gebaut.
-- **Balance ist nur simuliert.** Der Testspieler plant keine Kombos. Gäste, die nur Geld bringen, konnte ich nicht einzeln messen. Wer gute ×Multi-Gäste früh findet, gewinnt manche Runde mit einem einzigen Stich.
-- **Der Einstieg ist hart:** Der Testspieler verliert etwa jedes zweite Match in Stage 1.
-- **Laufende alte Runs** behalten Stage, Geld, Verdacht, Gäste (höchstens 5) und Stamperl, das Match beginnt aber neu.
+- **Balance ist nur simuliert.** Ein planloser Testspieler gewinnt etwa 6 % der Runs. Wie schwer es für dich ist, zeigt erst das Spielen.
+- **Der Einstieg ist hart:** Der Testspieler verliert etwa jedes zweite Match in Stage 1. Ist dir das zu viel, senk `targets` in `src/lib/engine/config.ts`.
+- **Der „Gezinkte Stoß“** ist das stärkste Startpackl, der „Hochzeitsstoß“ das schwächste.
+- **Tagesrunde ohne Online-Vergleich**, weil es keinen Server gibt.
+- **Alte Spielstände:** Aus dem Content-Update geht es in derselben Runde weiter. Noch ältere behalten Stage, Geld, Verdacht, Gäste (höchstens 5) und Stamperl, das Match beginnt neu.
 
 ## Fehlende Grafiken
 

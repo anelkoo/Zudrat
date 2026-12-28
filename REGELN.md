@@ -10,6 +10,8 @@ Gespielt wird das normale Schnapsen zu zweit mit 20 Karten (Ass 11, Zehner 10, K
 - Der Trumpfbube kann beim Ausspielen gegen die offene Trumpfkarte getauscht werden. Dafür müssen mindestens 3 Karten im Stock liegen, die offene mitgezählt. Dasselbe gilt fürs Zudrehen.
 - Gibt es eine Karte doppelt, gewinnt im selben Stich die zuerst gespielte. Jede Karte darf nur in einer Ansage stecken.
 - Die Hände können ungleich groß sein. Die Runde endet, sobald nach einem Stich jemand keine Karte mehr hat.
+- Gibt es eine Karte doppelt, gewinnt im selben Stich die zuerst gespielte. Jede Karte darf nur in einer Ansage stecken.
+- Die Hände können ungleich groß sein. Die Runde endet, sobald nach einem Stich jemand keine Karte mehr hat.
 - König und Dame einer Farbe zählen 20, in Trumpf 40. Die Ansage passiert automatisch, wenn man eine der beiden Karten ausspielt. Die Punkte zählen erst mit dem ersten eigenen Stich.
 - Der Gegner braucht 66 Punkte, du in Stage 1 auch, später mehr (siehe Gegner). Wer sein Ziel erreicht, gewinnt sofort, ohne extra auszumachen. **Annahme**, weil beide Punktestände ohnehin sichtbar sind.
 - Siegpunkte: 1, wenn der Verlierer mindestens 33 hat, 2 darunter, 3 ohne Stich.
@@ -30,7 +32,7 @@ Alle Tricks gehen nur, wenn du ausspielst, und jeder einmal pro Runde. Mehrere i
 - Die Farbe des Asses wird zu Beginn jeder Runde ausgelost und steht am Button. Hast du das echte Ass dieser Farbe auf der Hand, ist der Trick gesperrt.
 - Sobald das falsche und ein echtes Ass dieser Farbe in Stichen gefallen sind, kostet das 35 extra. Zwei echte Asse sind erlaubt. Liegen sie im selben Stich, gewinnt das zuerst gespielte.
 - Eine weggetauschte Karte ist für die Runde weg.
-- Ein ehrlicher Stich ist einer, in dem du seit dem letzten Stich keinen Trick benutzt hast.
+- Ein ehrlicher Stich senkt den Verdacht um 3. Ehrlich ist einer, in dem du seit dem letzten Stich keinen Trick benutzt hast.
 - Auch ein abgebrochener Run zählt für den Rekord.
 
 ## Punkte und Multi
@@ -82,9 +84,88 @@ Jede 3. Stage ist ein Boss, jede 9. ein Endboss, egal wer dort sitzt. Die Regel 
 
 Die Siege stammen aus je 150 simulierten Matches eines einfachen Spielers, der nie schummelt: Stage 1 ohne Gäste, Stage 3 mit 2, Stage 6 mit 4 Gästen. Gegner, die nur das Schummeln erschweren, sind dort deshalb so leicht wie der Sepp.
 
+### Hausregeln der Bosse
+
+In jeder Boss-Stage gilt zusätzlich eine zufällige Hausregel, nie dieselbe zweimal hintereinander. Sie steht schon im Wirtshaus.
+
+| Hausregel | Wirkung |
+|---|---|
+| Voller Tisch | Du bekommst 1 Handkarte weniger. |
+| Strenges Haus | Tricks kosten 30 % mehr Verdacht. |
+| Hohe Latte | Du brauchst 10 % mehr Punkte. |
+| Ausgetrunken | Deine Stamperl wirken hier nicht. |
+| Spiegel hinter dir | Der Gegner sieht deine Karten und hat 3 Punkte extra. |
+| Sperrstunde | 4 Karten bleiben draußen, die Runden sind kürzer. |
+| Heimvorteil | Der Gegner hat 6 Punkte extra ab dem ersten Stich. |
+| Neue Karten | Editionen wirken hier nicht. |
+| Hoher Einsatz | Es geht um das Doppelte. |
+| Dicke Luft | Dein Multi wirkt nur zu 80 %. |
+
+## Sieg und Endlosmodus
+
+Wer den Endboss in Stage 9 schlägt, hat gewonnen. Danach kann man heimgehen oder endlos weiterspielen, die Ziele steigen weiter. Der Sieg zählt in beiden Fällen.
+
+## Neuer Run
+
+### Startpackl
+
+| Startpackl | Wirkung | Freischalten |
+|---|---|---|
+| Hausstoß | 20 ganz normale Karten. | von Anfang an |
+| Sparbuch | Du startest mit 40 €, brauchst aber immer 5 % mehr Punkte. | Erreich Stage 3 |
+| Gezinkter Stoß | Die zwei roten Buben sind gezinkt. Du startest mit 20 Verdacht. | Schummle insgesamt 20-mal |
+| Hochzeitsstoß | Jeder König und jede Dame ist doppelt da. | Spiel 5 Runs |
+| Schmaler Stoß | Ohne Buben, nur 16 Karten. Die Runden sind kurz. | Erreich Stage 5 |
+| Falschspieler | Immer zwei Asse im Ärmel, aber ehrliche Stiche senken den Verdacht nicht. | Schummle insgesamt 80-mal |
+| Wundertüte | Du startest mit 2 Stoßkarten. Im Wirtshaus kostet alles 15 % mehr. | Setz insgesamt 12 Stoßkarten ein |
+| Große Runde | 1 Platz mehr am Stammtisch, dafür keine Zinsen. | Sieh 30 verschiedene Stammgäste |
+
+### Stufen
+
+Jede Stufe enthält alle Regeln davor. Ein Sieg auf der höchsten offenen Stufe schaltet die nächste frei.
+
+| Stufe | Neue Regel |
+|---|---|
+| 1 | Tricks kosten 12 % mehr Verdacht. |
+| 2 | Im Wirtshaus kostet alles 15 % mehr. |
+| 3 | Jeder Gegner hat 3 Punkte extra ab dem ersten Stich. |
+| 4 | Du brauchst 7 % mehr Punkte. |
+| 5 | Es gibt keine Zinsen mehr. |
+| 6 | Ein gewonnenes Match senkt den Verdacht nur noch um 15. |
+| 7 | Bosse spielen eine Stärke höher. |
+
+### Seed und Tagesrunde
+
+- Jeder Run hat einen Seed, er steht am Ende und unter „Dein Run“. Mit demselben Seed, Startpackl und derselben Stufe ist alles gleich, auch die Gegner. Auch ein beliebiges Wort geht als Seed.
+- Runs mit eigenem Seed füllen nur die Sammlung. Rekord, Statistik und Freischaltungen bleiben unberührt.
+- Die Tagesrunde leitet Seed, Startpackl und Stufe aus dem Datum ab. Der erste Versuch des Tages zählt.
+- Beide haben eine eigene Reihenfolge der Gegner und verändern den gemeinsamen Zyklus nicht.
+
+## Heimweg
+
+Nach dem Wirtshaus wählst du einen von drei Wegen. „Übers Dorf“ ist immer dabei und führt zu einer zufälligen Begegnung. Jede hat zwei oder drei Antworten, und was sie bewirken, steht dabei. Verdacht vom Heimweg führt nie zum Rauswurf, er steigt höchstens auf 95.
+
+| Ort | Antworten |
+|---|---|
+| Eine Brieftasche | **Einstecken:** +25 €, Verdacht +12<br>**Zurückbringen:** Verdacht −15 |
+| Die Blasmusik | **Mitmarschieren:** Verdacht −10<br>**Im Trubel etwas mitgehen lassen:** Eine Stoßkarte, Verdacht +5 |
+| Glücksrad am Kirtag | **Drehen:** 10 € Einsatz: 35 €, eine Stoßkarte, Verdacht −20 oder nichts<br>**Weitergehen:** Nichts passiert |
+| Der alte Kartenmacher | **Ihn etwas ausprobieren lassen:** Eine zufällige Karte bekommt eine zufällige Edition<br>**Gute Arbeit bestellen:** 20 €: Deine beste Karte wird poliert<br>**Weitergehen:** Nichts passiert |
+| Der Wanderprediger | **Spenden:** 15 €: Verdacht −35<br>**Kurz zuhören:** Verdacht −5 |
+| Eine Hochzeit | **Mitfeiern:** Füllt deine Stamperl auf, Verdacht +10<br>**Ein Geschenk bringen:** 15 €: Herz König und Herz Dame für deinen Stoß<br>**Weitergehen:** Nichts passiert |
+| Ein Gewitter | **Unterstellen:** Verdacht −12<br>**Durchlaufen:** 2 zufällige Karten werden zu Bierdeckeln, Verdacht +5 |
+| Der Hütchenspieler | **Mitspielen:** 20 € Einsatz: zur Hälfte +25 €, sonst weg<br>**Für ihn Leute anlocken:** +12 €, Verdacht +10<br>**Weitergehen:** Nichts passiert |
+| Autostopp | **Auf eine Runde einladen:** 15 €: Ein zufälliger Stammgast kommt mit<br>**Nur den Weg zeigen:** +8 € Trinkgeld |
+| Sonnwendfeuer | **Eine schlechte Karte verbrennen:** Eine deiner niedrigsten Karten verschwindet<br>**Eine gute Karte ansengen:** Deine beste Karte wird angesengt<br>**Nur zuschauen:** Nichts passiert |
+| Das Pfandhaus | **Stoßkarte hergeben:** +25 €, deine letzte Stoßkarte ist weg<br>**Stamperl hergeben:** +18 €, dein letztes Stamperl ist weg<br>**Weitergehen:** Nichts passiert |
+| Schwammerl im Wald | **Kosten:** Meistens Verdacht −25, manchmal +12<br>**Verkaufen:** +10 € |
+| Das Bankerl | **Ausrasten:** Verdacht −20<br>**Karten basteln:** Kopiert eine zufällige Karte aus deinem Stoß |
+| Das Wettbüro | **Wette annehmen:** Der nächste Gegner spielt eine Stärke höher. Gewinnst du: +35 € und eine Stoßkarte<br>**Lieber nicht:** Nichts passiert |
+| Die Tante | **Auspacken:** Ein zufälliges Packerl: 1 aus 3 |
+
 ## Wirtshaus
 
-Nach jedem gewonnenen Match öffnet das Wirtshaus: 3 Stammgäste, 2 Stoßkarten, 1 Gutschein und 2 Stamperl. Eine andere Auswahl kostet 5 €, jede weitere 5 € mehr, der Gutschein bleibt dabei liegen. Kaufen geht nur mit genug Geld, nie auf Schulden. Der erste Stammgast ist zu Beginn des Runs gratis, zur Wahl stehen 3. Vor jedem Besuch gibt es Zinsen: 1 € pro 10 €, höchstens 5 €.
+Nach jedem gewonnenen Match öffnet das Wirtshaus: 3 Stammgäste, 2 Stoßkarten, 1 Gutschein, 2 Stamperl und 1 Packerl. Eine andere Auswahl kostet 5 €, jede weitere 5 € mehr, der Gutschein bleibt dabei liegen. Kaufen geht nur mit genug Geld, nie auf Schulden. Der erste Stammgast ist zu Beginn des Runs gratis, zur Wahl stehen 3. Vor jedem Besuch gibt es Zinsen: 1 € pro 10 €, höchstens 5 €.
 
 ### Stammgäste
 
@@ -225,17 +306,29 @@ Höchstens 2 gleichzeitig, jedes wirkt einmal. Getrunken wird, wenn du am Zug bi
 | Vogelbeer | 10 Punkte extra in dieser Runde. Sie zählen ab deinem ersten Stich. | 15 |
 | Jagatee | Den trinkt der Gegner. Er spielt diese Runde irgendwas. | 25 |
 
+### Packerl
+
+Drei Dinge zur Auswahl, eines darfst du behalten.
+
+| Packerl | Inhalt | Preis |
+|---|---|---|
+| Gästepackerl | 3 Stammgäste, einen darfst du behalten. | 30 |
+| Stoßpackerl | 3 Stoßkarten, eine darfst du behalten. | 18 |
+| Kartenpackerl | 3 veredelte Spielkarten, eine kommt in deinen Stoß. | 18 |
+
 ## Balance
 
 Je 300 simulierte Runs mit einem einfachen Spieler (`src/lib/engine/bot.ts`). Er kauft wahllos und plant keine Kombos, ein Mensch sollte weiter kommen.
 
 | Spielweise | Stage im Schnitt | Die besten 10 % ab | Rausgeflogen |
 |---|---|---|---|
-| Ehrlich, ohne Einkäufe | 2,0 | 4 | 0 % |
-| Mäßig schummeln (Verdacht unter 50), ohne Einkäufe | 2,3 | 4 | 0 % |
-| Immer schummeln, ohne Einkäufe | 1,4 | 2 | 81 % |
+| Ehrlich, ohne Einkäufe | 2,0 | 3 | 0 % |
+| Mäßig schummeln (Verdacht unter 50), ohne Einkäufe | 2,5 | 4 | 0 % |
+| Immer schummeln, ohne Einkäufe | 1,5 | 2 | 76 % |
 | Ehrlich mit Einkäufen | 2,8 | 6 | 0 % |
-| Mäßig schummeln mit Einkäufen | 3,9 | 9 | 0 % |
+| Mäßig schummeln mit Einkäufen | 3,6 | 7 | 1 % |
+
+Mit Einkäufen und mäßigem Schummeln gewinnt er etwa 6 % der Runs. Die Startpackl liegen im Schnitt zwischen Stage 2,9 (Hochzeitsstoß) und 4,9 (Gezinkter Stoß), die Stufen drücken den Schnitt von 3,6 auf 2,5.
 
 Nachrechnen mit `npx vitest run --disable-console-intercept simulation`.
 

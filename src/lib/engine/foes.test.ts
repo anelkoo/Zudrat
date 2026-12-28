@@ -24,8 +24,9 @@ const play = (run: Run, ...codes: string[]) => codes.reduce((r, code) => step(r,
 const lose = (run: Run) => play(run, 'hJ', 'hA')
 const nextRound = (run: Run) =>
   step({ ...run, match: [0, 0], round: { ...run.round, result: { winner: 0, points: 1, reason: 'target' } } }, { type: 'next' })
-/** Ends the stage and leaves the tavern again. */
-const win = (run: Run) => step(step({ ...run, match: [3, 1], round: { ...run.round, result: { winner: 0, points: 1, reason: 'target', money: 10 } } }, { type: 'next' }), { type: 'next' })
+/** Ends the stage, leaves the tavern and walks past whatever is on the way. */
+const win = (run: Run) => home(step(step({ ...run, match: [3, 1], round: { ...run.round, result: { winner: 0, points: 1, reason: 'target', money: 10 } } }, { type: 'next' }), { type: 'next' }))
+const home = (run: Run) => step({ ...run, way: null, shop: { free: true, guests: [], drinks: [], stoss: [], voucher: null, pack: null, rerolls: 0 } }, { type: 'next' })
 const { peek, swap, ace } = CONFIG.tricks
 
 describe('the cycle of opponents', () => {
@@ -50,7 +51,7 @@ describe('the cycle of opponents', () => {
 
   test('it goes on in the next run, and whoever was only announced stays in it', () => {
     const first = win(win(step(startRun(8), { type: 'next' })))
-    const next = startRun(99, cycleAfter(first))
+    const next = startRun(99, { cycle: cycleAfter(first) })
     expect(next.foe).toBe(first.cycle[0])
     expect(cycleAfter(next)).toEqual(first.cycle)
     // given up in the tavern: the announced opponent has not played
@@ -107,7 +108,7 @@ const RULES: Record<FoeId, () => void> = {
     expect(wouldCatch({ ...run, suspicion: 65 }, 'ace', id('dJ'))).toBe(true)
   },
   gendarme: () => {
-    expect(lose(against('sepp', { suspicion: 50 })).suspicion).toBe(49)
+    expect(lose(against('sepp', { suspicion: 50 })).suspicion).toBe(50 - CONFIG.honestTrick)
     expect(lose(against('gendarme', { suspicion: 50, guests: ['priest'] })).suspicion).toBe(50)
   },
   host: () => {
@@ -142,8 +143,8 @@ const RULES: Record<FoeId, () => void> = {
   },
   gossip: () => {
     const by = against('gossip').round.mods.gossip
-    expect(by).toBe(2)
-    expect(lose(against('gossip', { suspicion: 50 })).suspicion).toBe(50 - 1 + by)
+    expect(by).toBe(4)
+    expect(lose(against('gossip', { suspicion: 50 })).suspicion).toBe(50 - CONFIG.honestTrick + by)
     expect(lose(against('gossip', { suspicion: 99 })).over).toEqual({ reason: 'caught', by: 'gossip' })
   },
   taxman: () => expect(step(against('taxman'), { type: 'peek' }).money).toBe(-5),
@@ -163,7 +164,7 @@ const RULES: Record<FoeId, () => void> = {
     expect([payout(against('farmer'), true, 1, null), payout(against('farmer'), false, 2, 0)]).toEqual([20, -80])
     const before = facing('sepp', { stage: 2, cycle: ['farmer'] })
     expect(win(before)).toMatchObject({ stage: 3, foe: 'farmer', match: [0, 1] })
-    expect(startRun(1, ['farmer'])).toMatchObject({ foe: 'farmer', match: [0, 0] })
+    expect(startRun(1, { cycle: ['farmer'] })).toMatchObject({ foe: 'farmer', match: [0, 0] })
   },
   customs: () => {
     // tens are worth nothing, with or without the tithe

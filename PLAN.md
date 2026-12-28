@@ -18,7 +18,7 @@ Ergänzt die Spielregeln aus der CLAUDE.md. Wo sich beide widersprechen, gilt di
 ### Verdacht
 
 - Aufmerksamkeit: 1,0 in Stage 1, danach +0,15 pro Stage. Gilt für alle Kosten, auch für die +35 beim doppelten Ass. Ergebnis auf ganze Zahlen gerundet.
-- Abbau: **1** pro ehrlichem Stich (statt 3), −30 nach gewonnenem Match.
+- Abbau: **3** pro ehrlichem Stich, −30 nach gewonnenem Match.
 - Der Gegner reagiert ab 40, 70 und 90 mit Blicken und Sprüchen. Rein optisch, ohne Regelwirkung.
 
 ### Tricks
@@ -145,6 +145,21 @@ Wo dieser Abschnitt dem Prototyp-Plan oben widerspricht, gilt dieser Abschnitt. 
 - [x] Texte Deutsch und Englisch
 - [x] Grafiken und MISSING_ART.md
 - [x] Oberfläche: neue Stammtisch-Auswahl, Stoß, Editionen, Gutscheine
+- [x] Tests, Simulation, Balance
+- [x] Im Browser durchgespielt, Screenshots geprüft
+- [x] SUMMARY.md
+
+# Roguelike-Ausbau (Branch `feature/roguelike-expansion`)
+
+Baut auf dem Content-Update auf. Auswahl und Gründe stehen in RESEARCH.md.
+
+- [x] Recherche
+- [x] Hausregeln für Bosse, Sieg nach Stage 9, Endlosmodus
+- [x] Heimweg: Weg-Auswahl, Begegnungen, Wette
+- [x] Packerl im Wirtshaus
+- [x] Startpackl, Schwierigkeitsstufen, Seeds, Tagesrunde
+- [x] Freischaltungen, Sammlung, Statistik
+- [x] Grafiken, Texte in Deutsch und Englisch
 - [x] Tests, Simulation, Balance
 - [x] Im Browser durchgespielt, Screenshots geprüft
 - [x] SUMMARY.md

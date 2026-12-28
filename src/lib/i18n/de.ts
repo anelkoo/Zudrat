@@ -1,14 +1,22 @@
+import { type BossRuleId } from '../engine/bosses.ts'
 import { type EditionId } from '../engine/cards.ts'
 import { CONFIG } from '../engine/config.ts'
 import { type DrinkId, SIP } from '../engine/drinks.ts'
 import { type FoeId, type HouseRule } from '../engine/foes.ts'
 import { type GuestId, type Rarity } from '../engine/guests.ts'
+import { type PackId } from '../engine/packs.ts'
+import { type LevelId, type StartId } from '../engine/starts.ts'
 import { type StossId } from '../engine/stoss.ts'
 import { type VoucherId } from '../engine/vouchers.ts'
+import { type PlaceId } from '../engine/ways.ts'
 
 interface Named {
   name: string
   text: string
+}
+interface Place extends Named {
+  /** In the order of PLACES. The second part says what it does. */
+  answers: [string, string][]
 }
 
 export const de = {
@@ -63,6 +71,8 @@ export const de = {
   bossBeaten: (money: string) => `Boss geschlagen: ${money} extra.`,
   overCaught: 'Rausgeflogen',
   overLost: 'Match verloren',
+  overWon: 'Gewonnen!',
+  overWonText: 'Du hast den Endboss geschlagen und gehst mit vollen Taschen heim.',
   overBy: {
     peek: 'Beim Spicken erwischt.',
     swap: 'Beim Trumpfwechsel erwischt.',
@@ -132,6 +142,9 @@ export const de = {
     mustBeat: 'Du musst stechen: Spiel eine höhere Karte derselben Farbe.',
     mustTrump: 'Du hast die Farbe nicht, also musst du Trumpf spielen.',
     alreadyFree: 'Dein nächster Trick ist schon gratis. Heb dir den Obstler auf.',
+    notNow: 'Dafür fehlt dir gerade das Richtige.',
+    lockedStart: (goal: string) => `Noch gesperrt. ${goal}!`,
+    dry: 'Hausregel: Stamperl wirken bei diesem Boss nicht.',
     noMoney: (missing: string) => `Dafür fehlen dir ${missing}.`,
     tableFull: 'Dein Stammtisch ist voll. Verkauf zuerst einen Gast.',
     glassesFull: 'Mehr Stamperl kannst du nicht tragen. Trink zuerst eines.',
@@ -179,6 +192,212 @@ export const de = {
     singed: { name: 'Angesengt', text: 'Multi ×1,8, wenn du den Stich machst. Macht ihn der Gegner, verbrennt sie und bringt 8 Verdacht.' },
     soaked: { name: 'Bierdeckel', text: 'Senkt den Verdacht um 6, wenn du den Stich machst.' },
   } satisfies Record<EditionId, Named> as Record<EditionId, Named>,
+  won: {
+    title: 'Der Endboss ist geschlagen!',
+    text: 'Das ist ein Sieg. Du kannst jetzt heimgehen oder schauen, wie weit du noch kommst.',
+    retire: 'Als Sieger heimgehen',
+    on: 'Endlos weiterspielen',
+    endless: 'Endlos',
+  },
+  /** Shown at the end of a run. */
+  opened: {
+    start: (name: string) => `Neues Startpackl: ${name}`,
+    level: (n: number) => `Stufe ${n} freigeschaltet`,
+  },
+  setup: {
+    title: 'Neuer Run',
+    start: 'Startpackl',
+    level: 'Stufe',
+    levelNone: 'Ohne zusätzliche Regeln.',
+    levelLocked: 'Gewinn einen Run auf der höchsten Stufe, dann geht die nächste auf.',
+    seed: 'Seed',
+    seedHint: 'leer lassen für Zufall',
+    seedText: 'Mit eigenem Seed zählt der Run nicht für Rekord, Statistik und Freischaltungen.',
+    go: 'Los geht’s',
+    locked: 'Gesperrt',
+  },
+  goals: {
+    bestStage: (n: number) => `Erreich Stage ${n}`,
+    cheats: (n: number) => `Schummle insgesamt ${n}-mal`,
+    runs: (n: number) => `Spiel ${n} Runs`,
+    stoss: (n: number) => `Setz insgesamt ${n} Stoßkarten ein`,
+    guests: (n: number) => `Sieh ${n} verschiedene Stammgäste`,
+  },
+  starts: {
+    classic: { name: 'Hausstoß', text: '20 ganz normale Karten.' },
+    savings: { name: 'Sparbuch', text: 'Du startest mit 40 €, brauchst aber immer 5 % mehr Punkte.' },
+    marked: { name: 'Gezinkter Stoß', text: 'Die zwei roten Buben sind gezinkt. Du startest mit 20 Verdacht.' },
+    wedding: { name: 'Hochzeitsstoß', text: 'Jeder König und jede Dame ist doppelt da.' },
+    small: { name: 'Schmaler Stoß', text: 'Ohne Buben, nur 16 Karten. Die Runden sind kurz.' },
+    sharper: { name: 'Falschspieler', text: 'Immer zwei Asse im Ärmel, aber ehrliche Stiche senken den Verdacht nicht.' },
+    surprise: { name: 'Wundertüte', text: 'Du startest mit 2 Stoßkarten. Im Wirtshaus kostet alles 15 % mehr.' },
+    round: { name: 'Große Runde', text: '1 Platz mehr am Stammtisch, dafür keine Zinsen.' },
+  } satisfies Record<StartId, Named> as Record<StartId, Named>,
+  levels: {
+    watchful: 'Tricks kosten 12 % mehr Verdacht.',
+    dearer: 'Im Wirtshaus kostet alles 15 % mehr.',
+    practised: 'Jeder Gegner hat 3 Punkte extra ab dem ersten Stich.',
+    demanding: 'Du brauchst 7 % mehr Punkte.',
+    stingy: 'Es gibt keine Zinsen mehr.',
+    grudge: 'Ein gewonnenes Match senkt den Verdacht nur noch um 15.',
+    merciless: 'Bosse spielen eine Stärke höher.',
+  } satisfies Record<LevelId, string> as Record<LevelId, string>,
+  bossRules: {
+    crowdedTable: { name: 'Voller Tisch', text: 'Du bekommst 1 Handkarte weniger.' },
+    strictHouse: { name: 'Strenges Haus', text: 'Tricks kosten 30 % mehr Verdacht.' },
+    highBar: { name: 'Hohe Latte', text: 'Du brauchst 10 % mehr Punkte.' },
+    dryBar: { name: 'Ausgetrunken', text: 'Deine Stamperl wirken hier nicht.' },
+    mirror: { name: 'Spiegel hinter dir', text: 'Der Gegner sieht deine Karten und hat 3 Punkte extra.' },
+    lastOrders: { name: 'Sperrstunde', text: '4 Karten bleiben draußen, die Runden sind kürzer.' },
+    homeAdvantage: { name: 'Heimvorteil', text: 'Der Gegner hat 6 Punkte extra ab dem ersten Stich.' },
+    plainCards: { name: 'Neue Karten', text: 'Editionen wirken hier nicht.' },
+    highStakes: { name: 'Hoher Einsatz', text: 'Es geht um das Doppelte.' },
+    thickSmoke: { name: 'Dicke Luft', text: 'Dein Multi wirkt nur zu 80 %.' },
+  } satisfies Record<BossRuleId, Named> as Record<BossRuleId, Named>,
+  packs: {
+    guests: { name: 'Gästepackerl', text: '3 Stammgäste, einen darfst du behalten.' },
+    stoss: { name: 'Stoßpackerl', text: '3 Stoßkarten, eine darfst du behalten.' },
+    cards: { name: 'Kartenpackerl', text: '3 veredelte Spielkarten, eine kommt in deinen Stoß.' },
+  } satisfies Record<PackId, Named> as Record<PackId, Named>,
+  pack: {
+    title: 'Packerl',
+    text: 'Eines davon gehört dir.',
+    take: 'Nehmen',
+    leave: 'Nichts nehmen',
+  },
+  way: {
+    title: 'Heimweg',
+    ask: 'Drei Wege, aber nur einen kannst du gehen. Welchen nimmst du?',
+    stage: (n: number) => `Vor Stage ${n}`,
+    on: (foe: string) => `Weiter zu: ${foe}`,
+    nothing: 'Nichts ist passiert.',
+    done: 'Erledigt.',
+    /** What an answer has changed. */
+    changes: {
+      card: (names: string) => `Neu im Stoß: ${names}`,
+      gone: (names: string) => `Weg aus dem Stoß: ${names}`,
+      edition: (names: string) => `Veredelt: ${names}`,
+      guest: (name: string) => `${name} setzt sich zu dir`,
+      stoss: (names: string) => `Neue Stoßkarte: ${names}`,
+      stossGone: (names: string) => `Stoßkarte weg: ${names}`,
+      drink: (names: string) => `Neues Stamperl: ${names}`,
+      drinkGone: (names: string) => `Stamperl weg: ${names}`,
+      bet: 'Die Wette gilt!',
+    },
+  },
+  ways: {
+    meeting: { name: 'Übers Dorf', text: 'Irgendwem begegnest du immer.' },
+    bench: { name: 'Zum Bankerl', text: 'Ausrasten oder in Ruhe Karten basteln.' },
+    bet: { name: 'Am Wettbüro vorbei', text: 'Mehr Risiko, mehr Lohn.' },
+    present: { name: 'Bei der Tante vorbei', text: 'Sie hat immer ein Packerl für dich.' },
+  },
+  places: {
+    wallet: {
+      name: 'Eine Brieftasche',
+      text: 'Sie liegt mitten am Weg. Weit und breit ist niemand.',
+      answers: [['Einstecken', '+25 €, Verdacht +12'], ['Zurückbringen', 'Verdacht −15']],
+    },
+    band: {
+      name: 'Die Blasmusik',
+      text: 'Die Kapelle marschiert vorbei, und alle schauen hin.',
+      answers: [['Mitmarschieren', 'Verdacht −10'], ['Im Trubel etwas mitgehen lassen', 'Eine Stoßkarte, Verdacht +5']],
+    },
+    wheel: {
+      name: 'Glücksrad am Kirtag',
+      text: 'Die Dame am Rad lacht dich an. Verdächtig freundlich.',
+      answers: [['Drehen', '10 € Einsatz: 35 €, eine Stoßkarte, Verdacht −20 oder nichts'], ['Weitergehen', 'Nichts passiert']],
+    },
+    cardmaker: {
+      name: 'Der alte Kartenmacher',
+      text: 'In seiner Werkstatt riecht es nach Leim und Farbe.',
+      answers: [['Ihn etwas ausprobieren lassen', 'Eine zufällige Karte bekommt eine zufällige Edition'], ['Gute Arbeit bestellen', '20 €: Deine beste Karte wird poliert'], ['Weitergehen', 'Nichts passiert']],
+    },
+    preacher: {
+      name: 'Der Wanderprediger',
+      text: '„Du schaust aus, als hättest du etwas zu beichten.“',
+      answers: [['Spenden', '15 €: Verdacht −35'], ['Kurz zuhören', 'Verdacht −5']],
+    },
+    wedding: {
+      name: 'Eine Hochzeit',
+      text: 'Der halbe Ort feiert, und niemand fragt, wer dich eingeladen hat.',
+      answers: [['Mitfeiern', 'Füllt deine Stamperl auf, Verdacht +10'], ['Ein Geschenk bringen', '15 €: Herz König und Herz Dame für deinen Stoß'], ['Weitergehen', 'Nichts passiert']],
+    },
+    storm: {
+      name: 'Ein Gewitter',
+      text: 'Es schüttet. Die Karten in deiner Tasche werden schon weich.',
+      answers: [['Unterstellen', 'Verdacht −12'], ['Durchlaufen', '2 zufällige Karten werden zu Bierdeckeln, Verdacht +5']],
+    },
+    shells: {
+      name: 'Der Hütchenspieler',
+      text: 'Noch ein Kollege. Seine Hände sind schneller als deine Augen.',
+      answers: [['Mitspielen', '20 € Einsatz: zur Hälfte +25 €, sonst weg'], ['Für ihn Leute anlocken', '+12 €, Verdacht +10'], ['Weitergehen', 'Nichts passiert']],
+    },
+    hitcher: {
+      name: 'Autostopp',
+      text: 'Da steht jemand mit Koffer und fragt nach dem nächsten Wirtshaus.',
+      answers: [['Auf eine Runde einladen', '15 €: Ein zufälliger Stammgast kommt mit'], ['Nur den Weg zeigen', '+8 € Trinkgeld']],
+    },
+    bonfire: {
+      name: 'Sonnwendfeuer',
+      text: 'Am Hügel brennt ein großes Feuer. Dir ist warm, und du hast Karten dabei.',
+      answers: [['Eine schlechte Karte verbrennen', 'Eine deiner niedrigsten Karten verschwindet'], ['Eine gute Karte ansengen', 'Deine beste Karte wird angesengt'], ['Nur zuschauen', 'Nichts passiert']],
+    },
+    pawnbroker: {
+      name: 'Das Pfandhaus',
+      text: '„Ich kauf alles. Und ich frag nie, woher.“',
+      answers: [['Stoßkarte hergeben', '+25 €, deine letzte Stoßkarte ist weg'], ['Stamperl hergeben', '+18 €, dein letztes Stamperl ist weg'], ['Weitergehen', 'Nichts passiert']],
+    },
+    mushrooms: {
+      name: 'Schwammerl im Wald',
+      text: 'Sie schauen gut aus. Ziemlich sicher.',
+      answers: [['Kosten', 'Meistens Verdacht −25, manchmal +12'], ['Verkaufen', '+10 €']],
+    },
+    bench: {
+      name: 'Das Bankerl',
+      text: 'Schöne Aussicht, und endlich schaut dir niemand auf die Finger.',
+      answers: [['Ausrasten', 'Verdacht −20'], ['Karten basteln', 'Kopiert eine zufällige Karte aus deinem Stoß']],
+    },
+    bet: {
+      name: 'Das Wettbüro',
+      text: '„Der Nächste ist heute in Form. Traust du dich trotzdem?“',
+      answers: [['Wette annehmen', `Der nächste Gegner spielt eine Stärke höher. Gewinnst du: +${CONFIG.betReward} € und eine Stoßkarte`], ['Lieber nicht', 'Nichts passiert']],
+    },
+    present: {
+      name: 'Die Tante',
+      text: '„Bub, du wirst ja immer dünner! Da, nimm ein Packerl mit.“',
+      answers: [['Auspacken', 'Ein zufälliges Packerl: 1 aus 3']],
+    },
+  } satisfies Record<PlaceId, Place> as Record<PlaceId, Place>,
+  daily: {
+    title: 'Tagesrunde',
+    text: 'Jeden Tag ein Run, der für alle gleich ist. Nur der erste Versuch zählt.',
+    open: 'Heute noch offen',
+    done: (line: string) => `Heute: ${line}`,
+    again: 'Der erste Versuch zählt schon. Dieser ist nur zum Üben.',
+  },
+  collection: {
+    title: 'Sammlung',
+    count: (n: number, all: number) => `${n} von ${all}`,
+    unseen: 'Noch nicht gesehen.',
+    beaten: (n: number) => (n ? `${n}-mal geschlagen.` : 'Noch nie geschlagen.'),
+    helped: (n: number) => (n ? `Bei ${n} gewonnenen Matches dabei.` : ''),
+    tabs: { guests: 'Gäste', foes: 'Gegner', stoss: 'Stoß', vouchers: 'Gutscheine', editions: 'Editionen' },
+  },
+  stats: {
+    title: 'Statistik',
+    runs: 'Runs',
+    wins: 'Siege',
+    caught: 'Rausgeflogen',
+    bestStage: 'Höchste Stage',
+    bestScore: 'Meiste Punkte in einer Runde',
+    bestMulti: 'Höchster Multi',
+    rounds: 'Gespielte Runden',
+    roundsWon: 'Gewonnene Runden',
+    cheats: 'Tricks',
+    stoss: 'Eingesetzte Stoßkarten',
+    favourite: 'Treuester Stammgast',
+    rival: 'Am öftesten geschlagen',
+  },
   boss: 'Boss',
   finalBoss: 'Endboss',
   /** The rules get stronger with the stage, so the table shows the exact numbers, see rule.ts. */
@@ -410,7 +629,7 @@ export const de = {
       'Am Button siehst du, welches Ass im Ärmel steckt, hier Kreuz. Heb den Kreuz-Buben an und tipp auf „Ass im Ärmel“: Er verschwindet, dafür hast du das Ass.',
       'Spiel dein falsches Kreuz-Ass aus.',
       'Oje! Der Gegner hatte das echte. Dasselbe Ass zweimal am Tisch kostet 35 extra. Das macht 100, und du fliegst raus. Zum Glück nur zur Übung.',
-      'Ein ehrlicher Stich senkt den Verdacht um 1, ein gewonnenes Match um 30. In jeder Stage sitzt ein anderer Gegner da, und alle passen immer besser auf. Viel Glück, ich bleib in der Nähe!',
+      `Ein ehrlicher Stich senkt den Verdacht um ${CONFIG.honestTrick}, ein gewonnenes Match um 30. In jeder Stage sitzt ein anderer Gegner da, und alle passen immer besser auf. Viel Glück, ich bleib in der Nähe!`,
     ],
   },
   quotes: {
@@ -427,6 +646,7 @@ export const de = {
     loses: ['Glück gehabt.', 'Das gibt es doch nicht.'],
     drunk: ['Hicks! Prost!'],
     caught: ['Raus mit dir!'],
+    tipWon: ['Gewonnen! Und kein Mensch hat was gemerkt. Fast keiner.', 'Heim geht’s! Die Runde geht auf dich, oder?'],
     // the Kiebitz: on the start screen and at the end of a run
     hello: ['Setz dich her, ich schau dir beim Spielen zu.', 'Psst! Heute passt keiner auf. Glaub ich.', 'Ich sag nichts. Ich schau nur. Meistens.'],
     tipCaught: ['Ich hab nichts gesehen. Die anderen schon.', 'Ich kenn dich nicht. Nie gesehen.', 'Beim nächsten Mal hörst du früher auf, ja?'],

@@ -66,3 +66,45 @@ export const VOUCHER_ART = {
   tray: ticket((p) => p.shape('M16 40H56L52 45H20Z', '#aeb4b8') + p.shape('M22 24H31L30 40H23Z', '#e0a030') + p.shape('M34 24H43L42 40H35Z', '#a8d8e8') + plus(p, 52, 27)),
   purse: ticket((p) => p.shape('M18 22H52V44H18Z', '#7a4a28') + p.shape('M22 15H48V24H22Z', '#8fae7a', p.line('M26 19h18', '#5a7a4a', 1.4)) + p.shape('M16 26H52V46H16Z', '#8a5430') + p.shape('M44 32H54V39H44Z', '#a8602c') + coin(p, 48, 35.5, 2.2)),
 }
+
+const sky = (p, color) => p.shape('M2 2H62V62H2Z', color)
+const hill = (p, color, y = 44) => p.shape(`M2 ${y}Q20 ${y - 10} 36 ${y}T62 ${y - 2}V62H2Z`, color, '', 1.4)
+const scene = (color, inside) => draw((p) => sky(p, color) + inside(p) + p.line('M2 2H62V62H2Z', '#2a1610', 2.4))
+const parcel = (p, color, ribbon, inside = '') => p.shape('M10 24H54V58H10Z', color, `<path d="M28 24h8v34h-8z" fill="${ribbon}"/>` + inside) + p.shape('M7 17H57V27H7Z', color, `<path d="M28 17h8v10h-8z" fill="${ribbon}"/>`) + p.shape('M32 17C20 18 14 8 22 6C28 5 31 12 32 17C33 12 36 5 42 6C50 8 44 18 32 17Z', ribbon)
+
+/** Where the way home leads, framed like little paintings. */
+export const PLACE_ART = {
+  meeting: scene('#8fb8c8', (p) => hill(p, '#6a9a4a', 40) + p.shape('M14 42V28L24 19L34 28V42Z', '#f3ead6') + p.shape('M11 30L24 17L37 30L34 32L24 23L14 32Z', '#a63a2e') + p.shape('M40 42V22H50V42Z', '#e9dcc0') + p.shape('M38 23L45 6L52 23Z', '#5a4a4a') + p.shape('M21 34h6v8h-6z', '#6b3a1e') + p.shape('M26 62Q30 50 24 42H30Q40 50 40 62Z', '#d8b070', '', 1.2)),
+  bench: scene('#e0a86a', (p) => p.shape('M44 14a7 7 0 1 1 14 0a7 7 0 1 1 -14 0z', '#fff2b0', '', 1.2) + hill(p, '#5a7a8a', 34) + hill(p, '#6a9a4a', 46) + p.shape('M12 34H52V40H12ZM12 42H52V47H12Z', '#a8602c') + p.line('M17 47V57M47 47V57', '#5a2c14', 3.4)),
+  bet: scene('#35523d', (p) => p.shape('M10 10H54V44H10Z', '#2c2430', p.line('M15 19h20M15 27h26M15 35h16', '#f3ead6', 2) + p.line('M44 17v6M44 26v6M44 34v4', '#e9b949', 3)) + p.shape('M4 48H60V60H4Z', '#8a5a2c') + coin(p, 18, 48, 6) + coin(p, 28, 46, 6) + coin(p, 48, 48, 6)),
+  present: scene('#c98a7a', (p) => p.shape('M20 62C18 42 26 36 32 36S46 42 44 62Z', '#6a4a7a') + p.shape('M22 24a10 11 0 1 1 20 0a10 11 0 1 1 -20 0z', '#f3ae80') + p.shape('M20 24C18 6 46 6 44 24C40 14 24 14 20 24Z', '#c8c0b4') + p.shape('M27 9a5 5 0 1 1 10 0z', '#c8c0b4') + p.line('M27 24h3M34 24h3M28 30q4 3 8 0', '#2a1610', 1.6) + p.shape('M36 44H56V58H36Z', '#b3261e', '<path d="M44 44h4v14h-4z" fill="#e9b949"/>')),
+  wallet: scene('#b8a07a', (p) => p.shape('M2 40H62V62H2Z', '#a08858', '', 1.2) + p.shape('M14 24H50V50H14Z', '#6b3a1e') + p.shape('M18 16H46V28H18Z', '#8fae7a', p.line('M23 21h18', '#5a7a4a', 1.6)) + p.shape('M12 28H50V52H12Z', '#8a4a24') + p.shape('M42 35H54V44H42Z', '#a8602c') + coin(p, 47, 39.5, 2.6)),
+  band: scene('#8fb8c8', (p) => hill(p, '#6a9a4a', 48) + p.shape('M8 26L24 28L44 12V46L24 34L8 34Z', '#e9b949', p.line('M12 28l14 2', '#fff2b0', 1.8)) + p.shape('M20 34C16 46 32 48 32 38', '#d09a34') + p.line('M50 18V8L58 6V16', '#2c2430', 2.4) + p.blob(48, 19, 3, 2.4, '#2c2430') + p.blob(56, 17, 3, 2.4, '#2c2430')),
+  wheel: scene('#4a5f8a', (p) => p.shape('M28 40H36L42 60H22Z', '#6b3a1e') + p.shape('M10 28a22 22 0 1 1 44 0a22 22 0 1 1 -44 0z', '#f3ead6') + ['#c2301e', '#e9b949', '#2f6470'].map((c, i) => `<path d="M32 28L${32 + 21 * Math.cos(i * 2.094)} ${28 + 21 * Math.sin(i * 2.094)}A21 21 0 0 1 ${32 + 21 * Math.cos(i * 2.094 + 1.047)} ${28 + 21 * Math.sin(i * 2.094 + 1.047)}Z" fill="${c}"/>`).join('') + p.blob(32, 28, 4, 4, '#2a1610') + p.shape('M28 2H36L32 12Z', '#e9b949', '', 1.4)),
+  cardmaker: scene('#6b4a35', (p) => p.shape('M4 46H60V62H4Z', '#a8602c') + card(p, 24, 32, -10, suit(p, 'heart')) + p.line('M36 38L54 14', '#d8b070', 4) + p.shape('M32 44Q32 36 39 35L42 39Q40 46 32 44Z', '#2f6470') + p.shape('M46 40H58V50H46Z', '#2f6470')),
+  preacher: scene('#c9a86a', (p) => hill(p, '#8a9a5a', 48) + p.shape('M18 62C16 38 24 32 32 32S48 38 46 62Z', '#3a3440') + p.shape('M24 22a8 10 0 1 1 16 0a8 10 0 1 1 -16 0z', '#f3ae80') + p.shape('M14 15Q32 9 50 15Q50 19 32 18Q14 19 14 15Z', '#2c2430') + p.shape('M23 14C23 4 41 4 41 14Z', '#2c2430') + p.shape('M24 44H40V56H24Z', '#8f2a22', p.line('M32 46v8M29 49h6', '#e9b949', 1.8))),
+  wedding: scene('#e0b8b0', (p) => p.shape('M14 60H50V48H14Z', '#fbf4e3') + p.shape('M19 48H45V36H19Z', '#fbf4e3') + p.shape('M25 36H39V26H25Z', '#fbf4e3') + p.line('M14 52q4.500 5 9 0t9 0t9 0t9 0M19 40q4.300 4 8.600 0t8.600 0t8.600 0', '#d05a80', 2) + at(32, 15, p.shape(SUIT.heart, RED, '', 1.8), 0, 0.8)),
+  storm: scene('#4a5468', (p) => p.shape('M10 26C4 14 18 8 22 14C26 4 44 4 44 14C56 8 62 24 52 28H14Z', '#8a94a8') + p.shape('M34 26L24 42H32L26 58L44 36H35L42 26Z', '#f3dc5a') + p.line('M12 34l-4 9M18 42l-4 9M50 34l-4 9M56 42l-4 9', '#a8c8e8', 2)),
+  shells: scene('#5a3a4a', (p) => p.shape('M2 44H62V62H2Z', '#8a5a2c') + [12, 32, 52].map((x) => p.shape(`M${x - 8} 48L${x - 5} 26H${x + 5}L${x + 8} 48Z`, '#c2301e', `<path d="M${x - 8} 40h16v3h-16z" fill="#e9b949"/>`)).join('') + p.blob(42, 52, 3.4, 3.4, '#fbf4e3')),
+  hitcher: scene('#a8c8d8', (p) => p.shape('M2 46H62V62H2Z', '#7a7068', p.line('M4 54h10M22 54h10M40 54h10', '#f3ead6', 2.4)) + p.shape('M12 34H40V54H12Z', '#8a4a24', p.line('M12 41H40', '#5a2c14', 1.6)) + p.shape('M20 34V28H32V34H29V31H23V34Z', '#5a2c14', '', 1.4) + p.shape('M46 40V26Q46 22 49 22V14Q52 10 54 14V24H58Q61 26 60 32L58 40Z', '#f3ae80')),
+  bonfire: scene('#28304a', (p) => hill(p, '#2f4a35', 50) + p.line('M14 56L48 46M16 46L50 56', '#6b3a1e', 6) + p.shape('M32 52C14 52 12 38 20 28C22 34 26 34 26 28C26 20 32 18 32 8C44 18 42 24 44 30C48 30 48 26 48 24C56 36 50 52 32 52Z', '#f08a2c', p.blob(32, 45, 9, 9, '#ffd97a')) + spark(p, 12, 14, 3) + spark(p, 52, 12, 3)),
+  pawnbroker: scene('#7a6a4a', (p) => p.line('M32 2V12M18 14H46', '#2c2430', 3) + coin(p, 18, 24, 9) + coin(p, 46, 24, 9) + coin(p, 32, 40, 9) + p.shape('M4 52H60V62H4Z', '#6b3a1e')),
+  mushrooms: scene('#5f7a5a', (p) => hill(p, '#3f5a35', 48) + p.shape('M20 54C22 44 20 38 18 34H34C32 38 32 46 35 54Z', '#f3ead6') + p.shape('M6 36C6 14 46 14 46 36Q26 42 6 36Z', '#c2301e', p.blob(18, 26, 3.4, 2.8, PAPER) + p.blob(30, 22, 3.4, 2.8, PAPER) + p.blob(36, 31, 3, 2.4, PAPER) + p.blob(12, 33, 2.4, 2, PAPER)) + p.shape('M46 56C47 50 46 48 45 46H54C53 48 53 52 55 56Z', '#f3ead6', '', 1.4) + p.shape('M40 47C40 36 59 36 59 47Z', '#a8602c', '', 1.6)),
+}
+export const PACK_ART = {
+  guests: draw((p) => parcel(p, '#2f6470', '#e9b949') + p.blob(20, 42, 5, 5.6, '#f3ae80') + p.shape('M12 57Q13 48 20 48T28 57Z', '#8f2a22', '', 1.3)),
+  stoss: draw((p) => parcel(p, '#6a3a5a', '#e9b949') + spark(p, 19, 42, 7) + spark(p, 46, 42, 7)),
+  cards: draw((p) => parcel(p, '#a63a2e', '#f3ead6') + at(19, 42, `<path d="${SUIT.heart}" fill="${PAPER}"/>`, 0, 0.55) + at(46, 42, `<path d="${SUIT.spade}" fill="${PAPER}"/>`, 0, 0.55)),
+}
+/** A stack of cards with something that says what is special about it. */
+const stack = (color, inside) => draw((p) => [10, 6, 2].map((d) => p.shape(`M${12 + d / 2} ${8 + d}H${46 + d / 2}V${50 + d}H${12 + d / 2}Z`, d === 2 ? color : PAPER)).join('') + p.shape('M17 14H43V48H17Z', tone(color, 0.35), '', 1.2) + inside(p))
+export const START_ART = {
+  classic: stack('#8f2a22', (p) => at(30, 31, p.shape(SUIT.heart, RED, '', 1.6), 0, 0.85)),
+  savings: stack('#35523d', (p) => coin(p, 30, 37, 9) + coin(p, 30, 26, 8)),
+  marked: stack('#6a3a7a', (p) => at(30, 31, p.shape(SUIT.diamond, RED, '', 1.6), 0, 0.85) + p.line('M36 24L52 8', '#aeb4b8', 2.6) + p.shape('M49 7a4.500 4.500 0 1 1 9 0a4.500 4.500 0 1 1 -9 0z', '#b3261e', '', 1.4)),
+  wedding: stack('#c05a80', (p) => p.shape('M19 31a8 8 0 1 1 16 0a8 8 0 1 1 -16 0zM23 31a4 4 0 1 0 8 0a4 4 0 1 0 -8 0z', '#e9b949', '', 1.3) + p.shape('M27 35a8 8 0 1 1 16 0a8 8 0 1 1 -16 0zM31 35a4 4 0 1 0 8 0a4 4 0 1 0 -8 0z', '#e9b949', '', 1.3)),
+  small: draw((p) => p.shape('M20 14H48V56H20Z', PAPER) + p.shape('M16 10H44V52H16Z', '#2f6fa8') + p.shape('M20 14H40V48H20Z', '#8fc0e0', '', 1.2) + at(30, 31, p.shape(SUIT.club, BLACK, '', 1.6), 0, 0.7)),
+  sharper: stack('#2c2430', (p) => at(25, 30, p.shape('M-7 -10H7V10H-7Z', PAPER) + label(p, 'A', 0, 6, 16, RED), -12) + at(36, 33, p.shape('M-7 -10H7V10H-7Z', PAPER) + label(p, 'A', 0, 6, 16, BLACK), 10)),
+  surprise: stack('#d9902e', (p) => label(p, '?', 30, 42, 32, '#7a2018')),
+  round: stack('#6b3f22', (p) => p.shape('M20 34a10 6 0 1 1 20 0a10 6 0 1 1 -20 0z', '#a8602c') + [[30, 21], [19, 27], [41, 27], [22, 43], [38, 43]].map(([x, y]) => p.shape(`M${x - 3} ${y}a3 3 0 1 1 6 0a3 3 0 1 1 -6 0z`, '#f3ae80', '', 1.2)).join('')),
+}

@@ -131,7 +131,7 @@ export const stossTarget = (run: Run, id?: number) => (run.shop ? run.deck : run
 /** Why this card of the second pack cannot be used now, or null if it can. */
 export function stossBlock(run: Run, stoss: StossId, cardId?: number): StossBlock | null {
   const r = run.round
-  if (!run.stoss.includes(stoss) || run.over) return 'gone'
+  if (!run.stoss.includes(stoss) || run.over || run.way || run.pack) return 'gone'
   if (!run.shop && (r.result || r.turn !== 0)) return 'wait'
   const def: StossDef = STOSS[stoss]
   const card = stossTarget(run, cardId)

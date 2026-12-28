@@ -6,7 +6,7 @@ import { createServer } from 'vite'
 import { dots } from './dots.mjs'
 import { get, hex, image, png, read, set } from './image.mjs'
 import { PEOPLE } from './people.mjs'
-import { STOSS_ART, VOUCHER_ART } from './things.mjs'
+import { PACK_ART, PLACE_ART, START_ART, STOSS_ART, VOUCHER_ART } from './things.mjs'
 
 const OUTLINE = [29, 19, 13]
 /** How many samples per pixel and direction decide about its color. */
@@ -205,7 +205,7 @@ for (const [file, ids] of Object.entries(PAINTED)) {
 const portrait = (id) => (painted.has(id) ? cut(...painted.get(id), PORTRAIT) : dots(PEOPLE[id], PORTRAIT))
 /** Phones shrink pictures that are too wide, so long lists wrap. frames: one picture per row of an entry. */
 function wrapped(list, cols, frames) {
-  const columns = Array.from({ length: cols }, () => [])
+  const columns = Array.from({ length: Math.min(cols, list.length) }, () => [])
   list.forEach((id, i) => columns[i % cols].push(...frames(id)))
   const [{ w, h }] = columns[0]
   for (const column of columns) while (column.length < columns[0].length) column.push(image(w, h))
@@ -280,6 +280,9 @@ const { GUEST_IDS } = await load('/src/lib/engine/guests.ts')
 const { DRINK_IDS } = await load('/src/lib/engine/drinks.ts')
 const { STOSS_IDS } = await load('/src/lib/engine/stoss.ts')
 const { VOUCHER_IDS } = await load('/src/lib/engine/vouchers.ts')
+const { SCENE_IDS } = await load('/src/lib/engine/ways.ts')
+const { PACK_IDS } = await load('/src/lib/engine/packs.ts')
+const { START_IDS } = await load('/src/lib/engine/starts.ts')
 const { MOODS } = await load('/src/lib/ui/kiebitz.ts')
 const court = await drawing('Court')
 const kiebitz = await drawing('Kiebitz')
@@ -289,6 +292,9 @@ save('foes', wrapped(FOE_IDS, 10, (foe) => [0, 0, 0.3, 0.75].map((anger) => flus
 save('guests', wrapped(GUEST_IDS, 8, (guest) => [onWall(portrait(guest), WALLS[guest])]))
 save('stoss', wrapped(STOSS_IDS, 8, (id) => [dots(STOSS_ART[id], 64)]))
 save('vouchers', wrapped(VOUCHER_IDS, 8, (id) => [dots(VOUCHER_ART[id], 64)]))
+save('places', wrapped(SCENE_IDS, 8, (id) => [dots(PLACE_ART[id], 64)]))
+save('packs', wrapped(PACK_IDS, 8, (id) => [dots(PACK_ART[id], 64)]))
+save('starts', wrapped(START_IDS, 8, (id) => [dots(START_ART[id], 64)]))
 save('drinks', sheet(DRINK_IDS.map((drink) => [cut(...painted.get(drink), GLASS)])))
 save('court', sheet(['K', 'Q', 'J'].map((rank) => [true, false].map((red) => outline(shade(pixelate(court({ rank, red }), 24)))))))
 save('kiebitz', sheet(MOODS.map((mood) => [outline(shade(pixelate(kiebitz({ mood }), PORTRAIT)))])))

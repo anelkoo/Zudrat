@@ -2,7 +2,8 @@
   import { isBossStage, isFinalStage } from '../engine/config.ts'
   import { type DrinkId } from '../engine/drinks.ts'
   import { GUESTS, type GuestId, RARITIES } from '../engine/guests.ts'
-  import { type ShopAction, canShop, drinkPrice, glassesOf, guestPrice, rerollPrice, seatsOf, sellPrice, shopBlock, stossPrice, voucherPrice } from '../engine/shop.ts'
+  import { type ShopAction, canShop, drinkPrice, glassesOf, guestPrice, packPrice, rerollPrice, seatsOf, sellPrice, shopBlock, stossPrice, voucherPrice } from '../engine/shop.ts'
+  import { type PackId } from '../engine/packs.ts'
   import { type StossId, pocketOf } from '../engine/stoss.ts'
   import { type VoucherId } from '../engine/vouchers.ts'
   import { type Texts } from '../i18n/de.ts'
@@ -13,6 +14,7 @@
   import Info from './Info.svelte'
   import Kiebitz from './Kiebitz.svelte'
   import Opponent from './Opponent.svelte'
+  import Pack from './Pack.svelte'
   import Stoss from './Stoss.svelte'
   import Thing from './Thing.svelte'
   import Toast from './Toast.svelte'
@@ -20,7 +22,7 @@
   let { game, t, onMenu }: { game: Game; t: Texts; onMenu: () => void } = $props()
 
   /** What is explained at the bottom. seat is a guest who already sits at the table. */
-  type Ware = { kind: 'guest' | 'seat'; id: GuestId } | { kind: 'drink'; id: DrinkId } | { kind: 'stoss'; id: StossId } | { kind: 'voucher'; id: VoucherId }
+  type Ware = { kind: 'guest' | 'seat'; id: GuestId } | { kind: 'drink'; id: DrinkId } | { kind: 'stoss'; id: StossId } | { kind: 'voucher'; id: VoucherId } | { kind: 'pack'; id: PackId }
 
   let run = $derived(game.run)
   let shop = $derived(run.shop!)
@@ -32,6 +34,7 @@
     ...shop.guests.map((id) => ({ kind: 'guest', id }) as const),
     ...shop.stoss.map((id) => ({ kind: 'stoss', id }) as const),
     ...(shop.voucher ? [{ kind: 'voucher', id: shop.voucher } as const] : []),
+    ...(shop.pack ? [{ kind: 'pack', id: shop.pack } as const] : []),
     ...shop.drinks.map((id) => ({ kind: 'drink', id }) as const),
     ...run.guests.map((id) => ({ kind: 'seat', id }) as const),
   ])
@@ -45,18 +48,21 @@
     if (ware.kind === 'drink') return t.drinks[ware.id]
     if (ware.kind === 'stoss') return t.stossCards[ware.id]
     if (ware.kind === 'voucher') return t.vouchers[ware.id]
+    if (ware.kind === 'pack') return t.packs[ware.id]
     return t.guests[ware.id]
   }
   function priceOf(ware: Ware): number {
     if (ware.kind === 'drink') return drinkPrice(run, ware.id)
     if (ware.kind === 'stoss') return stossPrice(run, ware.id)
     if (ware.kind === 'voucher') return voucherPrice(run, ware.id)
+    if (ware.kind === 'pack') return packPrice(run, ware.id)
     return ware.kind === 'guest' ? guestPrice(run, ware.id) : sellPrice(ware.id)
   }
   function actionOf(ware: Ware): ShopAction {
     if (ware.kind === 'drink') return { type: 'buyDrink', drink: ware.id }
     if (ware.kind === 'stoss') return { type: 'buyStoss', stoss: ware.id }
     if (ware.kind === 'voucher') return { type: 'buyVoucher', voucher: ware.id }
+    if (ware.kind === 'pack') return { type: 'buyPack', pack: ware.id }
     return { type: ware.kind === 'guest' ? 'buyGuest' : 'sellGuest', guest: ware.id }
   }
 
@@ -114,6 +120,7 @@
           <small>{t.shop.nextFoe}{isBossStage(run.stage) ? `: ${isFinalStage(run.stage) ? t.finalBoss : t.boss}` : ''}</small>
           <strong>{t.foes[run.foe].name}</strong>
           {t.foes[run.foe].text}
+          {#if run.bossRule}<em>{t.bossRules[run.bossRule].name}: {t.bossRules[run.bossRule].text}</em>{/if}
         </p>
       </div>
       <div class="tip"><Kiebitz mood="sly">{t.tips[run.foe]}</Kiebitz></div>
@@ -136,15 +143,19 @@
         {#if shop.voucher}{@render tile({ kind: 'voucher', id: shop.voucher })}{:else}<p class="none">{t.shop.soldOut}</p>{/if}
       </div>
 
-      <h2>{t.shop.drinks} <small>{run.drinks.length}/{glassesOf(run)}</small></h2>
+      <div class="heads">
+        <h2>{t.shop.drinks} <small>{run.drinks.length}/{glassesOf(run)}</small></h2>
+        <h2>{t.pack.title}</h2>
+      </div>
       <div class="wares">
         {#each [0, 1] as i (i)}
           {#if shop.drinks[i]}{@render tile({ kind: 'drink', id: shop.drinks[i] })}{:else}<p class="none">{t.shop.soldOut}</p>{/if}
         {/each}
-        <button class={['reroll', { blocked: !canShop(run, { type: 'reroll' }) }]} aria-disabled={!canShop(run, { type: 'reroll' })} onclick={() => act({ type: 'reroll' }, rerollPrice(run))}>
-          {t.shop.reroll(euro(rerollPrice(run)))}
-        </button>
+        {#if shop.pack}{@render tile({ kind: 'pack', id: shop.pack })}{:else}<p class="none">{t.shop.soldOut}</p>{/if}
       </div>
+      <button class={['reroll', { blocked: !canShop(run, { type: 'reroll' }) }]} aria-disabled={!canShop(run, { type: 'reroll' })} onclick={() => act({ type: 'reroll' }, rerollPrice(run))}>
+        {t.shop.reroll(euro(rerollPrice(run)))}
+      </button>
     {/if}
   </div>
 
@@ -153,7 +164,7 @@
     {#if shown}
       <div class={['detail', guest && GUESTS[guest].rarity]} aria-live="polite">
         <h3>{textOf(shown).name}</h3>
-        <p class="kind">{#if guest}{@render rarity(guest)}{:else}{shown.kind === 'drink' ? t.shop.drinksText : shown.kind === 'stoss' ? t.shop.stossText : t.shop.voucherText}{/if}</p>
+        <p class="kind">{#if guest}{@render rarity(guest)}{:else}{shown.kind === 'drink' ? t.shop.drinksText : shown.kind === 'stoss' ? t.shop.stossText : shown.kind === 'pack' ? t.pack.title : t.shop.voucherText}{/if}</p>
         <p>{textOf(shown).text}{guest && run.grown[guest] ? ` ${t.info.grown(String(run.grown[guest]))}` : ''}</p>
         {#if shown.kind !== 'seat' || !shop.free}
           <button
@@ -171,6 +182,7 @@
     </button>
   </footer>
 
+  {#if run.pack}<Pack {game} {t} />{/if}
   {#if sheet === 'info'}<Info {run} {t} onClose={() => (sheet = null)} />{/if}
   {#if sheet === 'stoss'}<Stoss {run} {t} onUse={(action) => game.act(action)} onClose={() => (sheet = null)} />{/if}
 </div>
@@ -186,7 +198,7 @@
     onclick={() => (picked = ware)}
   >
     <span class="picture">
-      {#if ware.kind === 'drink'}<Glass drink={ware.id} />{:else if ware.kind === 'stoss'}<Thing stoss={ware.id} />{:else if ware.kind === 'voucher'}<Thing voucher={ware.id} />{:else}<Guest guest={ware.id} />{/if}
+      {#if ware.kind === 'drink'}<Glass drink={ware.id} />{:else if ware.kind === 'stoss'}<Thing stoss={ware.id} />{:else if ware.kind === 'voucher'}<Thing voucher={ware.id} />{:else if ware.kind === 'pack'}<Thing pack={ware.id} />{:else}<Guest guest={ware.id} />{/if}
     </span>
     <span class="name">{textOf(ware).name}</span>
     {#if ware.kind === 'guest'}{@render rarity(ware.id)}{/if}
@@ -204,6 +216,7 @@
     --legendary: #b0561c;
     position: relative;
     height: 100%;
+    overflow-x: clip;
     display: grid;
     grid-template-rows: auto auto minmax(0, 1fr) auto;
   }
@@ -339,6 +352,11 @@
     font-size: 18px;
     color: var(--gold);
   }
+  .next em {
+    display: block;
+    font-style: normal;
+    color: var(--warn);
+  }
   .tip {
     --figure: 56px;
     --bubble: 14px;
@@ -405,6 +423,7 @@
   }
   .stoss .picture,
   .voucher .picture,
+  .pack .picture,
   .drink .picture {
     display: grid;
     height: 72px;

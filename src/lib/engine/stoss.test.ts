@@ -16,7 +16,7 @@ const use = (run: Run, code?: string) => step(run, { type: 'stoss', stoss: run.s
 const play = (run: Run, ...codes: string[]) => codes.reduce((r, code) => step(r, { type: 'play', card: id(code) }), run)
 const inDeck = (run: Run, code: string) => run.deck.find((c) => c.id === id(code))
 const names = (run: Run) => run.round.hands[0].map((c) => `${c.suit[0]}${c.rank}`)
-const shop = (run: Run): Run => ({ ...run, shop: { free: false, guests: [], drinks: [], stoss: [], voucher: null, rerolls: 0 } })
+const shop = (run: Run): Run => ({ ...run, shop: { free: false, guests: [], drinks: [], stoss: [], voucher: null, pack: null, rerolls: 0 } })
 
 const EFFECTS: Record<StossId, () => void> = {
   double: () => {
@@ -228,17 +228,17 @@ describe('editions', () => {
     singed: () => {
       expect(trick('singed').round.bonus.mult).toBe(1.8)
       const lost = trick('singed', false)
-      expect(lost.suspicion).toBe(50 - 1 + 8)
+      expect(lost.suspicion).toBe(50 - CONFIG.honestTrick + 8)
       expect(inDeck(lost, 'hA')).toBeUndefined()
       assertValidRun(lost)
     },
-    soaked: () => expect(trick('soaked').suspicion).toBe(50 - 1 - 6),
+    soaked: () => expect(trick('soaked').suspicion).toBe(50 - CONFIG.honestTrick - 6),
   }
   test('there are at least six', () => expect(EDITION_IDS.length).toBeGreaterThanOrEqual(6))
   test.each(EDITION_IDS)('%s', (edition) => EFFECTS[edition]())
   test.each(EDITION_IDS.filter((e) => e !== 'singed'))('%s does nothing for the opponent', (edition) => {
     const { money, round, suspicion } = trick(edition, false)
-    expect({ money, suspicion, bonus: round.bonus }).toEqual({ money: 0, suspicion: 49, bonus: { points: 0, add: 0, mult: 1 } })
+    expect({ money, suspicion, bonus: round.bonus }).toEqual({ money: 0, suspicion: 50 - CONFIG.honestTrick, bonus: { points: 0, add: 0, mult: 1 } })
     expect(score(round, 1)).toBe(15)
   })
 })

@@ -10,7 +10,8 @@ export const THINK_PAUSE = 800
 export type GameEvent = 'play' | 'trick' | 'cheat' | 'drink' | 'coin' | 'close' | 'win' | 'lose' | 'caught'
 
 interface Options {
-  onChange?: (run: Run) => void
+  /** before is what the action was done to. */
+  onChange?: (run: Run, before: Run, action: Action) => void
   onEvent?: (event: GameEvent) => void
   opponent?: (view: View) => Move
 }
@@ -32,7 +33,7 @@ export class Game {
   quote: { kind: QuoteKind; pick: number } | null = $state.raw(null)
   /** The latest event with a running number, so two equal ones in a row both show. */
   event: { type: GameEvent; n: number } | null = $state.raw(null)
-  myTurn = $derived.by(() => !this.shown && !this.run.over && !this.run.shop && !this.run.round.result && this.run.round.turn === 0)
+  myTurn = $derived.by(() => !this.shown && !this.run.over && !this.run.shop && !this.run.way && !this.run.round.result && this.run.round.turn === 0)
   mood = $derived.by(() => moodOf(this.run.suspicion))
   #options: Options
   #timer: ReturnType<typeof setTimeout> | undefined
@@ -57,7 +58,7 @@ export class Game {
   act(action: Action) {
     const before = this.run
     this.run = step(before, action)
-    this.#options.onChange?.(this.run)
+    this.#options.onChange?.(this.run, before, action)
     this.#react(before, action)
     this.#continue()
   }
@@ -73,7 +74,7 @@ export class Game {
         this.shown = null
         this.#continue()
       }, TRICK_PAUSE)
-    } else if (!this.run.over && !this.run.shop && !this.run.round.result && this.run.round.turn === 1) {
+    } else if (!this.run.over && !this.run.shop && !this.run.way && !this.run.round.result && this.run.round.turn === 1) {
       const opponent = this.#options.opponent ?? choose
       this.#timer = setTimeout(() => this.act(opponent(viewFor(this.run.round, 1))), THINK_PAUSE)
     }
@@ -97,6 +98,7 @@ export class Game {
     else if (action.type === 'peek' || action.type === 'swap' || action.type === 'ace') emit('cheat')
     else if (action.type === 'drink') emit('drink')
     else if (action.type === 'stoss') emit('cheat')
+    else if (action.type === 'way' || action.type === 'leavePack' || action.type === 'retire') return
     else if (action.type !== 'jack' && action.type !== 'next') return emit('coin')
 
     const marriage = run.round.marriages.length > before.round.marriages.length && run.round.marriages.at(-1)

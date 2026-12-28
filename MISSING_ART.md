@@ -66,6 +66,6 @@ Ziel im Spiel ist immer 116 × 116 Pixel, für Gegner in `src/assets/foes.png`, 
 | `raven` | Rabe | Rabe mit Spielkarte im Schnabel |
 | `dachshund` | Dackel Waldi | Dackel mit Trachtenhut und rotem Halsband |
 
-## Stoßkarten und Gutscheine
+## Stoßkarten, Gutscheine, Orte, Packerl und Startpackl
 
-Alle Motive in `src/assets/stoss.png` und `src/assets/vouchers.png` sind gezeichnet, je 64 × 64 Pixel, aus `art/things.mjs`. Dafür gibt es keine gemalte Vorlage, sie sollen so bleiben. Editionen sind Muster in `src/lib/ui/EditionMark.svelte`.
+Alle Motive in `src/assets/stoss.png`, `vouchers.png`, `places.png`, `packs.png` und `starts.png` sind gezeichnet, je 64 × 64 Pixel, aus `art/things.mjs`. Dafür gibt es keine gemalte Vorlage, sie sollen so bleiben. Editionen sind Muster in `src/lib/ui/EditionMark.svelte`.

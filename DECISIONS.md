@@ -14,3 +14,16 @@
 - **Doppeltes Ass:** Verdacht bringt nur das Ass aus dem Ärmel neben einem echten. Zwei echte Asse durch „Zwilling“ sind erlaubt.
 - **Stoßkarten sind kein Schummeln** und kosten keinen Verdacht. Sie gehen am Tisch, wenn du dran bist, und im Wirtshaus auf jede Karte deines Decks.
 - **Alte Spielstände:** Stage, Geld, Verdacht, Gäste und Stamperl bleiben, das laufende Match beginnt neu.
+
+## Roguelike-Ausbau
+
+- **Sieg nach Stage 9:** Der erste Endboss ist das Ziel. Danach ist Weiterspielen freiwillig, damit die Frage „Wie gierig werde ich?“ bis zum Schluss gilt.
+- **Freigeschaltet werden nur Startpackl und Stufen.** Gäste, Karten und Gutscheine sind von Anfang an alle da. Du wolltest sie im Spiel haben, nicht hinter einer Sperre.
+- **Hausregeln statt eigener Boss-Figuren:** Alle 30 Gegner kommen zufällig, also gehört die Sonderregel zur Stage und nicht zur Figur.
+- **Heimweg mit 3 Wegen statt einer Landkarte:** Am Handy bleibt alles lesbar, und jede Entscheidung wirkt sofort.
+- **Antworten zeigen ihre Wirkung.** Zufall steht dabei. Tests anderer Spiele kritisieren vor allem Glück, das man nicht einschätzen kann.
+- **Verdacht vom Heimweg wirft niemanden raus.** Ein Rauswurf ohne Gegner und ohne Karte wäre unfair.
+- **Die Wette ersetzt das Auslassen von Runden.** Ein Match zu überspringen würde das Beste am Spiel weglassen.
+- **Tagesrunde ohne Rangliste:** Es gibt keinen Server. Startpackl und Stufe der Tagesrunde können auch solche sein, die du noch nicht freigeschaltet hast.
+- **Ein eigener Seed zählt nicht** für Rekord, Statistik und Freischaltungen, sonst könnte man einen guten Run beliebig wiederholen.
+- **Der alte Rekord zählt für Freischaltungen:** Wer schon Stage 5 erreicht hat, bekommt die Startpackl dafür sofort.
