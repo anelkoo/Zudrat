@@ -14,7 +14,7 @@ export const drinkNeedsCard = (drink: DrinkId) => drink === 'apricot'
 
 export function canDrink(run: Run, drink: DrinkId, cardId?: number): boolean {
   const r = run.round
-  if (run.over || run.shop || r.result || r.turn !== 0 || !run.drinks.includes(drink)) return false
+  if (run.over || run.shop || r.result || r.turn !== 0 || r.mods.dry || !run.drinks.includes(drink)) return false
   if (drink === 'obstler') return !run.freeTrick
   if (drink === 'apricot') return !r.closed && r.stock.length > 0 && r.hands[0].some((c) => c.id === cardId)
   return true

@@ -1,6 +1,7 @@
 import { CONFIG } from './config.ts'
 import { DRINKS, DRINK_IDS, type DrinkId } from './drinks.ts'
 import { GUESTS, GUEST_IDS, type GuestId, has } from './guests.ts'
+import { PACKS, PACK_IDS, type PackId, openPack } from './packs.ts'
 import { factor, total } from './perks.ts'
 import { next, pick, shuffle } from './rng.ts'
 import { type Run } from './run.ts'
@@ -14,6 +15,7 @@ export interface Shop {
   drinks: DrinkId[]
   stoss: StossId[]
   voucher: VoucherId | null
+  pack: PackId | null
   rerolls: number
 }
 export type ShopAction =
@@ -22,6 +24,7 @@ export type ShopAction =
   | { type: 'buyDrink'; drink: DrinkId }
   | { type: 'buyStoss'; stoss: StossId }
   | { type: 'buyVoucher'; voucher: VoucherId }
+  | { type: 'buyPack'; pack: PackId }
   | { type: 'reroll' }
 
 export const seatsOf = (run: Run) => CONFIG.maxGuests + total(run, 'seats')
@@ -32,6 +35,7 @@ export const guestPrice = (run: Run, guest: GuestId) => (run.shop?.free ? 0 : pr
 export const drinkPrice = (run: Run, drink: DrinkId) => priced(run, DRINKS[drink])
 export const stossPrice = (run: Run, stoss: StossId) => priced(run, STOSS[stoss].price)
 export const voucherPrice = (run: Run, voucher: VoucherId) => priced(run, VOUCHERS[voucher].price)
+export const packPrice = (run: Run, pack: PackId) => priced(run, PACKS[pack])
 export const sellPrice = (guest: GuestId) => Math.floor(GUESTS[guest].price / 2)
 export const rerollPrice = (run: Run) => Math.round(CONFIG.reroll * (run.shop!.rerolls + 1) * factor(run, 'reroll'))
 
@@ -56,7 +60,7 @@ export function seatGuest(run: Run, guest: GuestId) {
 
 export function openShop(run: Run, free = false) {
   const left = VOUCHER_IDS.filter((v) => !run.vouchers.includes(v))
-  run.shop = { free, guests: [], drinks: [], stoss: [], voucher: free || !left.length ? null : pick(run.rng, left), rerolls: 0 }
+  run.shop = { free, guests: [], drinks: [], stoss: [], voucher: free || !left.length ? null : pick(run.rng, left), pack: null, rerolls: 0 }
   stock(run)
 }
 
@@ -65,6 +69,7 @@ function stock(run: Run) {
   shop.guests = drawGuests(run, CONFIG.shopGuests + total(run, 'offers'), shop.free ? (g) => GUESTS[g].rarity !== 'legendary' : undefined)
   if (shop.free) return
   shop.drinks = shuffle(run.rng, DRINK_IDS).slice(0, CONFIG.shopDrinks)
+  shop.pack = pick(run.rng, PACK_IDS)
   shop.stoss = shuffle(run.rng, STOSS_IDS).slice(0, CONFIG.shopStoss)
 }
 
@@ -73,7 +78,7 @@ export type ShopBlock = 'gone' | 'tableFull' | 'glassesFull' | 'pocketFull' | 'n
 /** Why this is not possible in the shop now, or null if it is. */
 export function shopBlock(run: Run, action: ShopAction): ShopBlock | null {
   const { shop } = run
-  if (!shop || run.over) return 'gone'
+  if (!shop || run.over || run.pack) return 'gone'
   const pay = (price: number) => (run.money >= price ? null : 'noMoney')
   switch (action.type) {
     case 'buyGuest':
@@ -90,6 +95,8 @@ export function shopBlock(run: Run, action: ShopAction): ShopBlock | null {
       return run.stoss.length >= pocketOf(run) ? 'pocketFull' : pay(stossPrice(run, action.stoss))
     case 'buyVoucher':
       return shop.voucher === action.voucher ? pay(voucherPrice(run, action.voucher)) : 'gone'
+    case 'buyPack':
+      return shop.pack === action.pack ? pay(packPrice(run, action.pack)) : 'gone'
     case 'reroll':
       return shop.free ? 'gone' : pay(rerollPrice(run))
   }
@@ -126,6 +133,11 @@ export function doShop(run: Run, action: ShopAction) {
       run.money -= voucherPrice(run, action.voucher)
       run.vouchers.push(action.voucher)
       shop.voucher = null
+      break
+    case 'buyPack':
+      run.money -= packPrice(run, action.pack)
+      shop.pack = null
+      openPack(run, action.pack)
       break
     case 'reroll':
       run.money -= rerollPrice(run)

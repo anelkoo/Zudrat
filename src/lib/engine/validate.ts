@@ -1,13 +1,17 @@
+import { BOSS_RULE_IDS } from './bosses.ts'
 import { type Card, EDITION_IDS, RANKS, SUITS, falseAce, isFalse, sameFace } from './cards.ts'
 import { CONFIG } from './config.ts'
 import { FOE_IDS, HOUSE_RULES } from './foes.ts'
 import { DRINK_IDS } from './drinks.ts'
 import { GUEST_IDS } from './guests.ts'
+import { PACK_IDS, type PackId } from './packs.ts'
 import { type Run } from './run.ts'
 import { glassesOf, seatsOf } from './shop.ts'
 import { STOSS_IDS, pocketOf } from './stoss.ts'
 import { TRICKS } from './tricks.ts'
+import { START_IDS, LEVEL_IDS } from './starts.ts'
 import { VOUCHER_IDS } from './vouchers.ts'
+import { MEETING_IDS, PLACES, WAY_IDS } from './ways.ts'
 
 const fail = (why: string): never => {
   throw new Error(`invalid save: ${why}`)
@@ -30,7 +34,7 @@ export function assertValidRun(run: Run) {
   if (![0, 1].includes(run.forehand) || typeof run.honest !== 'boolean') fail('run')
   among(FOE_IDS, [run.foe, ...run.cycle], 'foe')
   if (new Set(run.cycle).size !== run.cycle.length) fail('cycle')
-  if (run.over && run.over.reason !== 'lost' && run.over.reason !== 'caught') fail('over')
+  if (run.over && run.over.reason !== 'lost' && run.over.reason !== 'caught' && run.over.reason !== 'won') fail('over')
 
   among(GUEST_IDS, [...run.guests, ...(run.shop?.guests ?? []), ...(Object.keys(run.grown) as (typeof GUEST_IDS)[number][])], 'guests')
   among(DRINK_IDS, [...run.drinks, ...(run.shop?.drinks ?? [])], 'drinks')
@@ -39,6 +43,24 @@ export function assertValidRun(run: Run) {
   if (new Set(run.guests).size !== run.guests.length || new Set(run.vouchers).size !== run.vouchers.length) fail('twice')
   if (run.guests.length > seatsOf(run) || run.drinks.length > glassesOf(run) || run.stoss.length > pocketOf(run)) fail('too many')
   if (typeof run.freeTrick !== 'boolean' || (run.shop && !Number.isInteger(run.shop.rerolls))) fail('shop')
+
+  among(START_IDS, [run.start], 'start')
+  if (!Number.isInteger(run.seed) || !Number.isInteger(run.level) || run.level < 0 || run.level > LEVEL_IDS.length) fail('level')
+  if (!['normal', 'seed', 'daily'].includes(run.mode) || typeof run.bet !== 'boolean' || typeof run.won !== 'boolean') fail('mode')
+  if (run.bossRule !== null && !BOSS_RULE_IDS.includes(run.bossRule)) fail('boss rule')
+  if (run.lastMeeting !== null && !MEETING_IDS.includes(run.lastMeeting)) fail('meeting')
+  if (run.shop && run.way) fail('two places')
+  if (run.way) {
+    among(WAY_IDS, run.way.options, 'way')
+    if (run.way.place !== null && !(run.way.place in PLACES)) fail('place')
+    if (run.way.chosen !== null && !(run.way.place && PLACES[run.way.place][run.way.chosen])) fail('answer')
+  }
+  among(PACK_IDS, [run.pack?.kind, run.shop?.pack].filter((x): x is PackId => !!x), 'packs')
+  if (run.pack) {
+    among(GUEST_IDS, run.pack.guests, 'guests')
+    among(STOSS_IDS, run.pack.stoss, 'second pack')
+    run.pack.cards.forEach(checkCard)
+  }
 
   run.deck.forEach(checkCard)
   if (run.deck.length < CONFIG.minDeck || run.deck.length > CONFIG.maxDeck) fail('pack size')
@@ -67,7 +89,7 @@ export function assertValidRun(run: Run) {
   cards.forEach(checkCard)
   if (new Set(cards.map((c) => c.id)).size !== cards.length) fail('duplicate card')
   if (cards.filter(isFalse).length !== r.sleeve.length) fail('sleeve')
-  if (run.shop || r.result || run.over) return
+  if (run.shop || run.way || r.result || run.over) return
 
   // while a round is on, the pack is what lies around, apart from cards that burnt
   const byId = new Map(cards.map((c) => [c.id, c]))

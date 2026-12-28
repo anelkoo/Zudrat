@@ -31,6 +31,8 @@ export const CONFIG = {
   finalEvery: 9,
   bossReward: 25,
   finalReward: 50,
+  /** For winning against the stronger opponent, see ways.ts. */
+  betReward: 35,
   /** One number per level, the last one stays. See levelOf(). */
   foes: {
     /** Plays every nth card without looking. */

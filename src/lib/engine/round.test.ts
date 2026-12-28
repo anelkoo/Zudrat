@@ -165,12 +165,14 @@ test('thousands of random games never reach an invalid state', () => {
     const rng = { s: seed * 7919 }
     while (!run.over && run.stage < 4) {
       const r = run.round
-      const seen = [...r.hands.flat(), ...r.stock, r.trumpCard, r.lead, ...r.tricks.flatMap((t) => t.cards)].filter((x) => x)
+      const seen = [...r.hands.flat(), ...r.stock, ...r.ashes, r.trumpCard, r.lead, ...r.tricks.flatMap((t) => t.cards)].filter((x) => x)
       if (new Set(seen.map((x) => x!.id)).size !== 20 || seen.length !== 20) throw new Error(`cards lost, seed ${seed}`)
       if (r.result) {
         rounds++
         if (r.result.points < 1 || r.result.points > 3) throw new Error('points')
         run = step(run, { type: 'next' })
+        // straight on to the next opponent, only the table matters here
+        if (run.shop) run = step({ ...run, shop: { ...run.shop, free: true } }, { type: 'next' })
         continue
       }
       const legal = legalCards(r, r.turn)

@@ -1,15 +1,19 @@
+import { BOSS_RULES, type BossRuleId, nextBossRule } from './bosses.ts'
 import { type Card, DECK } from './cards.ts'
-import { CONFIG, atLevel, levelOf, rewardFor, targetFor } from './config.ts'
+import { CONFIG, atLevel, isBossStage, levelOf, rewardFor, targetFor } from './config.ts'
 import { type DrinkAction, type DrinkId, doDrink } from './drinks.ts'
 import { FOES, type FoeId, newCycle } from './foes.ts'
 import { GUESTS, type GuestId, has, interestOf } from './guests.ts'
+import { type OpenPack, type PackAction, takeFromPack } from './packs.ts'
 import { emit, headOf, perks, ranksOf, factor, total, trickTaken } from './perks.ts'
 import { type Rng, next } from './rng.ts'
 import { type Player, type Round, close, deal, finish, other, plainMods, play, revealsTwin, score, swapJack, targetOf, turnTrump } from './round.ts'
 import { type Shop, type ShopAction, doShop, openShop } from './shop.ts'
+import { STARTS, type StartId } from './starts.ts'
 import { type StossAction, type StossId, giveStoss, useStoss } from './stoss.ts'
 import { type Trick, type TrickKind, doTrick, doubleAceCost } from './tricks.ts'
 import { type VoucherId } from './vouchers.ts'
+import { type MeetingId, type Way, type WayAction, doWay, openWay } from './ways.ts'
 
 export type Action =
   | { type: 'play'; card: number }
@@ -21,11 +25,24 @@ export type Action =
   | DrinkAction
   | StossAction
   | ShopAction
+  | PackAction
+  | WayAction
+  /** Go home as the winner after the final boss. */
+  | { type: 'retire' }
+
+/** seed: with a given number, daily: with the one of the day. Both have their own opponents and leave the cycle alone. */
+export type Mode = 'normal' | 'seed' | 'daily'
 
 /** What the last bit of suspicion came from. */
 export type Cause = TrickKind | 'doubleAce' | 'gossip' | 'guest' | 'singed'
 
 export interface Run {
+  /** What the run began with, so it can be played again. */
+  seed: number
+  mode: Mode
+  start: StartId
+  /** How many of the LEVELS are on. */
+  level: number
   rng: Rng
   stage: number
   /** The opponent of this stage, in the shop already the next one. */
@@ -59,7 +76,18 @@ export interface Run {
   freeTrick: boolean
   /** Open before the first round and after every won match. */
   shop: Shop | null
-  over: { reason: 'lost' } | { reason: 'caught'; by: Cause } | null
+  /** On the way from the tavern to the next opponent. */
+  way: Way | null
+  lastMeeting: MeetingId | null
+  /** Three things to choose from, in the tavern or on the way. */
+  pack: OpenPack | null
+  /** The next opponent is stronger and brings more. */
+  bet: boolean
+  /** The extra rule of a boss stage. */
+  bossRule: BossRuleId | null
+  /** The final boss was beaten, everything after that is endless. */
+  won: boolean
+  over: { reason: 'lost' } | { reason: 'won' } | { reason: 'caught'; by: Cause } | null
 }
 
 /** Without any guests, for the tutorial and tests. */
@@ -67,6 +95,10 @@ export function newRun(seed: number): Run {
   const rng = { s: seed | 0 }
   const forehand: Player = next(rng) < 0.5 ? 0 : 1
   return {
+    seed: seed | 0,
+    mode: 'normal',
+    start: 'classic',
+    level: 0,
     rng,
     stage: 1,
     foe: 'sepp',
@@ -87,28 +119,46 @@ export function newRun(seed: number): Run {
     vouchers: [],
     freeTrick: false,
     shop: null,
+    way: null,
+    lastMeeting: null,
+    pack: null,
+    bet: false,
+    bossRule: null,
+    won: false,
     over: null,
   }
 }
 
-/** A real run starts by picking the first guest. cycle is what the last run left of the opponents. */
-export function startRun(seed: number, cycle?: FoeId[]): Run {
-  const run = newRun(seed)
+export interface Options {
+  /** What the last run left of the opponents. */
+  cycle?: FoeId[]
+  mode?: Mode
+  start?: StartId
+  level?: number
+}
+/** A real run starts by picking the first guest. */
+export function startRun(seed: number, { cycle, mode = 'normal', start = 'classic', level = 0 }: Options = {}): Run {
+  const run: Run = { ...newRun(seed), mode, start, level }
+  STARTS[start].setup?.(run)
   // whoever plays for the first time meets the one without a rule
-  run.cycle = cycle ? [...cycle] : ['sepp', ...newCycle(run.rng).filter((foe) => foe !== 'sepp')]
+  run.cycle = mode !== 'normal' ? newCycle(run.rng) : cycle ? [...cycle] : ['sepp', ...newCycle(run.rng).filter((foe) => foe !== 'sepp')]
   nextFoe(run)
   openShop(run, true)
   return run
 }
 
 /** The opponents still to come after this run. One who was only announced has not played yet. */
-export const cycleAfter = (run: Run): FoeId[] => (run.shop ? [run.foe, ...run.cycle] : run.cycle)
+export const cycleAfter = (run: Run): FoeId[] => (run.shop || run.way ? [run.foe, ...run.cycle] : run.cycle)
 
 function nextFoe(run: Run) {
   if (!run.cycle.length) run.cycle = newCycle(run.rng, run.foe)
   run.foe = run.cycle.shift()!
-  run.match = [0, atLevel(FOES[run.foe].matchPoints ?? [0], levelOf(run.stage))]
+  run.bossRule = isBossStage(run.stage) ? nextBossRule(run.rng, run.bossRule) : null
+  run.match = [0, atLevel(FOES[run.foe].matchPoints ?? [0], hardness(run))]
 }
+
+/** How strong the opponent's rule is, see levelOf(). */
+export const hardness = (run: Run) => levelOf(run.stage) + (run.bet ? 1 : 0) + (isBossStage(run.stage) ? total(run, 'bossLevel') : 0)
 
 /** Money for winning or losing this many game points, given who closed the stock, if anyone. */
 export function payout(run: Run, won: boolean, points: number, closer: Player | null): number {
@@ -135,15 +185,32 @@ export function step(prev: Run, action: Action): Run {
     case 'buyDrink':
     case 'buyStoss':
     case 'buyVoucher':
+    case 'buyPack':
     case 'reroll':
       doShop(run, action)
+      return run
+    case 'take':
+      takeFromPack(run, action.at)
+      return run
+    case 'leavePack':
+      if (!run.pack) throw new Error('no pack')
+      run.pack = null
+      return run
+    case 'way':
+    case 'answer':
+      if (run.pack) throw new Error('pack is open')
+      doWay(run, action)
+      return run
+    case 'retire':
+      if (!canRetire(run)) throw new Error('not won')
+      run.over = { reason: 'won' }
       return run
     case 'stoss':
       useStoss(run, action)
       if (!run.shop) settle(run)
       return run
   }
-  if (run.shop) throw new Error('still in the shop')
+  if (run.shop || run.way) throw new Error('not at the table')
   if (r.result) throw new Error('round is over')
   const p = r.turn
   if (action.type === 'play') playCard(run, p, action.card)
@@ -200,14 +267,21 @@ function settle(run: Run) {
   run.money += result.money
   emit(run, { type: 'round', won, cheats: mods.cheats })
   if (matchWinner(run) === 1) run.over = { reason: 'lost' }
-  if (matchWinner(run) === 0) calm(run, CONFIG.matchWon)
+  if (matchWinner(run) !== 0) return
+  calm(run, Math.max(0, CONFIG.matchWon + total(run, 'matchCalm')))
+  if (run.stage === CONFIG.finalEvery) run.won = true
 }
 
+/** Only right after beating the first final boss. */
+export const canRetire = (run: Run) => !run.over && !run.shop && !run.way && run.stage === CONFIG.finalEvery && matchWinner(run) === 0
+
 /** What a won match brings on top, see goOn(). */
-export const interest = (run: Run) => interestOf(run.money, 1 / CONFIG.interest.per, CONFIG.interest.max + total(run, 'interest'))
+export const interest = (run: Run) =>
+  perks(run).some((p) => p.noInterest) ? 0 : interestOf(run.money, 1 / CONFIG.interest.per, CONFIG.interest.max + total(run, 'interest'))
 
 function goOn(run: Run) {
-  if (!run.shop) {
+  if (run.pack) throw new Error('pack is open')
+  if (!run.shop && !run.way) {
     if (!run.round.result) throw new Error('round is still running')
     if (matchWinner(run) === 0) {
       const reward = rewardFor(run.stage)
@@ -217,13 +291,24 @@ function goOn(run: Run) {
       run.round.mods.away = null
       emit(run, { type: 'match' })
       if (reward || run.match[1] === 0) giveStoss(run)
+      if (run.bet) {
+        run.money += CONFIG.betReward
+        giveStoss(run)
+        run.bet = false
+      }
       run.stage++
       nextFoe(run)
       openShop(run)
       return
     }
   }
-  run.shop = null
+  if (run.shop && !run.shop.free) {
+    run.shop = null
+    openWay(run)
+    return
+  }
+  if (run.way && run.way.chosen === null) throw new Error('no answer yet')
+  run.shop = run.way = null
   run.forehand = other(run.forehand)
   dealRound(run)
 }
@@ -232,10 +317,11 @@ export function dealRound(run: Run) {
   const foe = FOES[run.foe]
   const last = { ...run.round.mods }
   run.round.mods.away = null
-  const hand = Math.min(CONFIG.maxHand, CONFIG.handSize + total(run, 'hand'))
+  const boss = run.bossRule ? BOSS_RULES[run.bossRule] : {}
+  const hand = Math.min(CONFIG.maxHand, CONFIG.handSize + total(run, 'hand') + (boss.hand ?? 0))
   const r = deal(run.rng, foe.alwaysLeads ? 1 : run.forehand, 1 + total(run, 'aces'), run.deck, [hand, foe.hand ?? CONFIG.handSize])
-  const target = targetFor(run.stage)
-  const rule = foe.mods?.({ level: levelOf(run.stage), last, rng: run.rng, hand: r.hands[0], guests: run.guests, target }) ?? {}
+  const target = Math.round(targetFor(run.stage) * factor(run, 'target'))
+  const rule = foe.mods?.({ level: hardness(run), last, rng: run.rng, hand: r.hands[0], guests: run.guests, target }) ?? {}
   run.round = r
   r.mods = { ...plainMods(), target, ...rule }
   // guests come after the rule, because it may send one of them away
@@ -244,6 +330,10 @@ export function dealRound(run: Run) {
   r.mods.ranks = ranks
   r.mods.head = headOf(run)
   r.mods.marriage *= factor(run, 'marriage')
+  r.mods.foeHead += total(run, 'foeHead')
+  r.mods.noCalm ||= perks(run).some((p) => p.noCalm)
+  Object.assign(r.mods, boss.mods?.(r.mods))
+  if (boss.cut) r.ashes.push(...r.stock.splice(2, boss.cut))
   // an ace more or less, if the pickpocket is the one who is away
   r.aces = r.aces.slice(0, 1 + total(run, 'aces'))
   if (perks(run).some((p) => p.sight) && r.stock.length) r.peeked = [r.stock[0].id]

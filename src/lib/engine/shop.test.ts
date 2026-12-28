@@ -111,7 +111,7 @@ describe('every voucher does what the text says', () => {
     const owned = VOUCHER_IDS.slice(1)
     expect(inShop({ vouchers: owned }).shop!.voucher).toBe(VOUCHER_IDS[0])
     expect(inShop({ vouchers: [...VOUCHER_IDS] }).shop!.voucher).toBeNull()
-    expect(step(inShop({ vouchers: ['head'] }), { type: 'next' })).toMatchObject({ vouchers: ['head'], round: { mods: { head: 6 } } })
+    expect(step(step(inShop({ vouchers: ['head'] }), { type: 'next' }), { type: 'way', at: 0 })).toMatchObject({ vouchers: ['head'] })
   })
 })
 

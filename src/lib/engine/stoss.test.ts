@@ -16,7 +16,7 @@ const use = (run: Run, code?: string) => step(run, { type: 'stoss', stoss: run.s
 const play = (run: Run, ...codes: string[]) => codes.reduce((r, code) => step(r, { type: 'play', card: id(code) }), run)
 const inDeck = (run: Run, code: string) => run.deck.find((c) => c.id === id(code))
 const names = (run: Run) => run.round.hands[0].map((c) => `${c.suit[0]}${c.rank}`)
-const shop = (run: Run): Run => ({ ...run, shop: { free: false, guests: [], drinks: [], stoss: [], voucher: null, rerolls: 0 } })
+const shop = (run: Run): Run => ({ ...run, shop: { free: false, guests: [], drinks: [], stoss: [], voucher: null, pack: null, rerolls: 0 } })
 
 const EFFECTS: Record<StossId, () => void> = {
   double: () => {

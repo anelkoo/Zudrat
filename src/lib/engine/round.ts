@@ -77,6 +77,9 @@ export interface Mods {
   multShare: number
   /** After this trick another suit becomes trump. 0 is never. */
   twist: number
+  /** The human cannot drink. */
+  dry: boolean
+  noEditions: boolean
 }
 export const plainMods = (): Mods => ({
   ranks: {},
@@ -109,6 +112,8 @@ export const plainMods = (): Mods => ({
   deadTricks: 0,
   multShare: 1,
   twist: 0,
+  dry: false,
+  noEditions: false,
 })
 export interface Round {
   hands: [Card[], Card[]]
@@ -129,7 +134,7 @@ export interface Round {
   peeked: number[]
   /** The cards that vanished when an ace came out. */
   sleeve: Card[]
-  /** Cards from the hand that were burnt in this round. */
+  /** Cards that are out of this round: burnt ones, and those a boss leaves out. */
   ashes: Card[]
   /** Suits of the aces that are still up the sleeve. */
   aces: Suit[]
