@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { isBoss, rewardFor } from './lib/engine/foes.ts'
   import { matchWinner, startRun } from './lib/engine/run.ts'
   import { type Run } from './lib/engine/run.ts'
   import { euro, languageOf, textsFor } from './lib/i18n/index.ts'
@@ -60,6 +61,8 @@
   }
 
   function start() {
+    // giving up a run counts too
+    if (game && !game.run.over) keepRecord(game.run)
     const run = startRun(crypto.getRandomValues(new Int32Array(1))[0])
     newRecord = askNew = false
     notice = null
@@ -69,7 +72,11 @@
 
   function onChange(run: Run) {
     saver?.save(run)
-    if (!run.over || !isBetter(run, record)) return
+    if (run.over) keepRecord(run)
+  }
+
+  function keepRecord(run: Run) {
+    if (!isBetter(run, record)) return
     record = { stage: run.stage, money: run.money }
     newRecord = true
     slots?.put('record', $state.snapshot(record)).catch(() => (saveFailed = true))
@@ -97,7 +104,7 @@
   </main>
 {:else if screen === 'start'}
   <main class="page">
-    <img src="./icon.svg" alt="" width="132" height="132" />
+    <img src="./icon.svg" alt="" width="128" height="128" />
     <h1>Zudrat</h1>
     <p>{t.tagline}</p>
     {#if notice}<p class="notice" role="alert">{t[notice]}</p>{/if}
@@ -143,7 +150,7 @@
     <div class="shade">
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="over-title">
         <h2 id="over-title">{over.reason === 'caught' ? t.overCaught : t.overLost}</h2>
-        <p>{over.reason === 'caught' ? t.overBy[over.by] : t.overLostText}</p>
+        <p>{over.reason === 'caught' ? t.overBy[over.by] : t.overLostText(t.foes[game.run.foe].name)}</p>
         <p class="total">{t.recordLine(game.run.stage, euro(game.run.money))}</p>
         <p class="record">
           {newRecord ? t.newRecord : record ? `${t.record}: ${t.recordLine(record.stage, euro(record.money))}` : ''}
@@ -161,12 +168,15 @@
     <div class="shade">
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="round-title">
         <h2 id="round-title">{result.winner === 0 ? t.roundWon : t.roundLost}</h2>
-        <p>{result.reason === 'target' && result.winner === 1 ? t.targetLost : t.reason[result.reason]}</p>
+        <p>{result.reason === 'target' && result.winner === 1 ? t.targetLost : result.reason === 'target' ? t.reached(game.run.round.mods.target) : t.reason[result.reason]}</p>
         <p class="total">
           {t.gamePoints(result.points)}, {euro(result.money!, true)}
         </p>
         <p>{t.match} {game.run.match[0]} : {game.run.match[1]}</p>
-        {#if matchWinner(game.run) === 0}<p>{t.matchWon(game.run.stage + 1)}</p>{/if}
+        {#if matchWinner(game.run) === 0}
+          {#if isBoss(game.run.foe)}<p>{t.bossBeaten(euro(rewardFor(game.run.foe)))}</p>{/if}
+          <p>{t.matchWon(game.run.stage + 1)}</p>
+        {/if}
         <!-- svelte-ignore a11y_autofocus -->
         <button class="primary" autofocus onclick={() => game!.act({ type: 'next' })}>{t.next}</button>
       </div>
@@ -223,7 +233,6 @@
     color: var(--paper);
     background: #5d3a22;
     border: 1px solid #ffffff38;
-    border-radius: 10px;
   }
   input[type='checkbox'] {
     width: 28px;
@@ -233,7 +242,6 @@
   .notice {
     max-width: 360px;
     padding: 10px 14px;
-    border-radius: 10px;
     background: var(--danger);
     color: #fff;
   }
@@ -261,7 +269,6 @@
     display: grid;
     gap: 10px;
     padding: 24px 24px max(24px, env(safe-area-inset-bottom));
-    border-radius: 20px 20px 0 0;
     background: var(--paper);
     color: var(--ink);
     text-align: center;

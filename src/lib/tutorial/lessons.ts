@@ -1,4 +1,4 @@
-import { type Card, DECK, RANKS, SUITS } from '../engine/cards.ts'
+import { type Card, DECK, RANKS, SUITS, type Suit } from '../engine/cards.ts'
 import { type Move } from '../engine/opponent.ts'
 import { dealFrom } from '../engine/round.ts'
 import { type Action, type Run, newRun } from '../engine/run.ts'
@@ -11,7 +11,7 @@ const card = (code: string): Card => {
 }
 
 /** Codes in dealing order: your five, the opponent's five, the open trump, then the stock. */
-const scene = (codes: string): Run => ({ ...newRun(1), forehand: 0, round: dealFrom(codes.split(' ').map(card), 0) })
+const scene = (codes: string, aces: Suit[] = []): Run => ({ ...newRun(1), forehand: 0, round: dealFrom(codes.split(' ').map(card), 0, aces) })
 
 export interface Step {
   /** The move this step waits for. Without one there is a button to go on. */
@@ -29,7 +29,7 @@ const plays = (...codes: string[]): Step => ({
 })
 const reply = (code: string): Move => ({ type: 'play', card: card(code).id })
 /** The ace that comes out of the sleeve for this suit. */
-const falseAce = (suit: (typeof SUITS)[number]) => DECK.length + SUITS.indexOf(suit)
+const falseAce = (suit: Suit) => DECK.length + SUITS.indexOf(suit)
 
 export const LESSONS: { basics: Lesson; cheating: Lesson } = {
   basics: {
@@ -47,7 +47,7 @@ export const LESSONS: { basics: Lesson; cheating: Lesson } = {
     replies: ['hJ', 'dA', 'cA', 's10'].map(reply),
   },
   cheating: {
-    scene: scene('cJ dJ d10 dK sQ  cA hJ sJ hQ cK  h10  sA hA hK dA dQ s10 sK c10 cQ'.replaceAll('  ', ' ')),
+    scene: scene('cJ dJ d10 dK sQ  cA hJ sJ hQ cK  h10  sA hA hK dA dQ s10 sK c10 cQ'.replaceAll('  ', ' '), ['club']),
     steps: [
       {},
       { wants: (a) => a.type === 'peek' },

@@ -1,11 +1,13 @@
 <script lang="ts">
   import { CONFIG } from '../engine/config.ts'
+  import { isBoss, isFinalBoss } from '../engine/foes.ts'
   import { DRINKS, GUESTS, type GuestId, canShop, rerollPrice, sellPrice } from '../engine/guests.ts'
   import { type Texts } from '../i18n/de.ts'
   import { euro } from '../i18n/index.ts'
   import { type Game } from './game.svelte.ts'
   import Glass from './Glass.svelte'
   import Guest from './Guest.svelte'
+  import Opponent from './Opponent.svelte'
 
   let { game, t, onMenu }: { game: Game; t: Texts; onMenu: () => void } = $props()
 
@@ -97,6 +99,12 @@
   </div>
 
   <footer>
+    {#if !shop.free}
+      <div class="next">
+        <span><Opponent mood={0} foe={run.foe} /></span>
+        <p>{t.shop.nextFoe}{isBoss(run.foe) ? ` (${isFinalBoss(run.foe) ? t.finalBoss : t.boss})` : ''}: <strong>{t.foes[run.foe].name}</strong><br />{t.foes[run.foe].text}</p>
+      </div>
+    {/if}
     <button class={{ primary: !shop.free || run.guests.length > 0 }} onclick={() => game.act({ type: 'next' })}>
       {shop.free ? (run.guests.length ? t.shop.start : t.shop.leaveFree) : t.shop.leave(run.stage)}
     </button>
@@ -115,6 +123,8 @@
 
 <style>
   .shop {
+    /* the portraits are shown smaller than they are */
+    --rendering: auto;
     height: 100%;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
@@ -145,12 +155,13 @@
     padding: 12px;
     background: none;
     border: 0;
+    box-shadow: none;
   }
   .menu svg {
     display: block;
     stroke: var(--paper);
-    stroke-width: 2;
-    stroke-linecap: round;
+    stroke-width: 3;
+    stroke-linecap: butt;
   }
   .scroll {
     overflow-y: auto;
@@ -184,13 +195,14 @@
   }
   li {
     display: grid;
-    grid-template-columns: 56px 1fr auto;
+    grid-template-columns: 80px 1fr auto;
     align-items: center;
     gap: 12px;
     padding: 8px;
     color: var(--ink);
     background: var(--paper);
-    border-radius: 14px;
+    border: 3px solid var(--edge);
+    box-shadow: inset -3px -3px 0 #d8c9a8;
   }
   .none {
     display: block;
@@ -198,12 +210,12 @@
     background: #0003;
   }
   .face {
-    height: 56px;
+    align-self: start;
+    height: 80px;
   }
   .glass {
-    padding: 8px;
+    padding: 4px;
     background: #5d3a22;
-    border-radius: 12px;
   }
   li button {
     min-width: 68px;
@@ -215,7 +227,8 @@
   }
   .seats {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 64px));
+    grid-template-columns: repeat(5, 64px);
+    justify-content: space-between;
     gap: 8px;
   }
   .seat {
@@ -224,10 +237,9 @@
     padding: 0;
     border: 0;
     background: none;
-    border-radius: 14px;
   }
   .chosen {
-    box-shadow: 0 0 0 3px var(--gold);
+    outline: 3px solid var(--gold);
   }
   .detail {
     display: grid;
@@ -235,11 +247,23 @@
     margin-top: 10px;
     padding: 12px;
     background: #0004;
-    border-radius: 14px;
   }
   footer {
     padding: 8px 16px max(12px, env(safe-area-inset-bottom));
     background: #0005;
+  }
+  .next {
+    display: grid;
+    grid-template-columns: 72px 1fr;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+  .next span {
+    height: 72px;
+  }
+  .next strong {
+    color: var(--gold);
   }
   footer button {
     width: 100%;

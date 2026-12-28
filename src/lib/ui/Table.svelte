@@ -7,7 +7,7 @@
   import { canClose, canSwapJack, closePreview, marriageValue, playedCards, score, stockSize } from '../engine/round.ts'
   import { type Action, payout } from '../engine/run.ts'
   import { type DrinkId, canDrink, drinkNeedsCard } from '../engine/guests.ts'
-  import { type TrickKind, aceAlreadyPlayed, canTrick, doubleAceCost, trickCost, wouldCatch } from '../engine/tricks.ts'
+  import { type TrickKind, aceAlreadyPlayed, canTrick, sleeveAce, doubleAceCost, trickCost, wouldCatch } from '../engine/tricks.ts'
   import { type Texts } from '../i18n/de.ts'
   import { euro } from '../i18n/index.ts'
   import CardView from './CardView.svelte'
@@ -15,6 +15,7 @@
   import Glass from './Glass.svelte'
   import Guest from './Guest.svelte'
   import Opponent from './Opponent.svelte'
+  import { ruleText } from './rule.ts'
   import SuitIcon from './SuitIcon.svelte'
 
   interface Props {
@@ -46,6 +47,11 @@
   })
   // only cards from the top without a gap are peeked, so the last one is the newest
   let peeked = $derived(round.stock.filter((c) => round.peeked.includes(c.id)))
+  let ace = $derived(sleeveAce(run))
+  // shown even while the real one in the hand blocks it
+  let inSleeve = $derived(ace ?? round.aces[0])
+  let rule = $derived(ruleText(run, t))
+  const isHidden = (card: Card) => round.mods.hidden.includes(card.id)
   let preview = $derived(closePreview(round, 0))
 
   let root: HTMLElement
@@ -81,11 +87,12 @@
       const how = ready ? t.drinkAgain : drinkNeedsCard(askedDrink) && !selected ? t.drinkNeedsCard : t.drinkNotNow
       return `${t.drinks[askedDrink].name}: ${t.drinks[askedDrink].text} ${how}`
     }
-    if (isTrick(asking) && wouldCatch(run, asking)) return t.trickCaught
+    if (isTrick(asking) && wouldCatch(run, asking, selected?.id)) return t.trickCaught
     if (asking) return t.aceSeen(doubleAceCost(run))
     if (!game.myTurn) return round.result || run.over || game.shown ? '' : t.hintWait
-    if (!selected) return run.freeTrick ? t.freeTrickReady : t.hintPick
+    if (!selected) return round.lead ? t.hintAnswer : run.freeTrick ? t.freeTrickReady : t.hintPick
     const card = selected
+    if (isHidden(card)) return t.hintPlay
     if (card.rank === 'A' && playedCards(round).some((c) => sameFace(c, card))) return t.hintDouble
     const points = marriageValue(round, 0, card)
     return points ? t.hintMarriage(points) : t.hintPlay
@@ -110,6 +117,10 @@
   const canUse = (card: Card) =>
     game.myTurn && (run.drinks.some((d) => drinkNeedsCard(d) && canDrink(run, d, card.id)) || canTrick(run, 'swap', card.id) || canTrick(run, 'ace', card.id))
 
+  function price(kind: TrickKind): string {
+    const cost = trickCost(run, kind, selected?.id)
+    return cost ? `+${cost}` : t.free
+  }
   const trickReady = (kind: TrickKind) => game.myTurn && canTrick(run, kind, selected?.id)
   const trickPossible = (kind: TrickKind) => game.myTurn && (kind === 'peek' ? trickReady(kind) : hand.some((c) => canTrick(run, kind, c.id)))
 
@@ -117,7 +128,7 @@
     if (!trickReady(kind)) return
     const action: Action = kind === 'peek' ? { type: kind } : { type: kind, card: selected!.id }
     if (!allow(action)) return
-    const risky = wouldCatch(run, kind) || (kind === 'ace' && aceAlreadyPlayed(run, selected!))
+    const risky = wouldCatch(run, kind, selected?.id) || (kind === 'ace' && aceAlreadyPlayed(run, ace!))
     if (risky && asking !== kind) asking = kind
     else {
       if (kind !== 'peek') selectedId = null
@@ -146,7 +157,7 @@
     </dl>
     {#if run.guests.length}
       <button class="heads" onclick={() => (showGuests = true)} aria-label={t.shop.table(run.guests.length, CONFIG.maxGuests)}>
-        {#each run.guests as guest (guest)}<span><Guest {guest} /></span>{/each}
+        {#each run.guests as guest (guest)}<span class={{ away: guest === round.mods.away }}><Guest {guest} /></span>{/each}
       </button>
     {/if}
     <button class="menu" onclick={onMenu} aria-label={t.menu}>
@@ -155,7 +166,8 @@
   </header>
 
   <section class="opponent" aria-label={t.opponent}>
-    <div class="portrait"><Opponent mood={game.mood} /></div>
+    <div class="portrait"><Opponent mood={game.mood} foe={run.foe} /></div>
+    <p class="foe"><strong>{t.foes[run.foe].name}</strong> {rule}</p>
     <p class={['quote', { empty: !game.quote }]} aria-live="polite">{game.quoteText(t)}</p>
     <div class={['backs', { seen: round.mods.showHand }]}>
       {#each round.hands[1] as card (card.id)}<CardView card={round.mods.showHand ? card : null} {t} />{/each}
@@ -209,12 +221,12 @@
     <div class="tricks">
       {#each KINDS as kind (kind)}
         <button
-          class={['trick', { danger: trickPossible(kind) && wouldCatch(run, kind), armed: asking === kind }]}
+          class={['trick', { danger: trickPossible(kind) && wouldCatch(run, kind, selected?.id), armed: asking === kind }]}
           disabled={!trickReady(kind)}
           title={trickPossible(kind) && !trickReady(kind) ? t.trickNeedsCard : undefined}
           onclick={() => tapTrick(kind)}
         >
-          {t.tricks[kind]}<small>{trickCost(run, kind) ? `+${trickCost(run, kind)}` : t.free}</small>
+          {t.tricks[kind]}<small>{price(kind)}{#if kind === 'ace' && inSleeve}<span class="suit" role="img" aria-label={t.suits[inSleeve]}><SuitIcon suit={inSleeve} /></span>{/if}</small>
         </button>
       {/each}
     </div>
@@ -238,9 +250,10 @@
           in:fly={{ x: 80, y: -220, duration: ms }}
           aria-pressed={selected === card}
           aria-disabled={!game.legal.includes(card)}
+          aria-label={isHidden(card) ? t.hiddenCard : undefined}
           onclick={() => tapCard(card)}
         >
-          <CardView {card} {t} />
+          <CardView card={isHidden(card) ? null : card} {t} />
         </button>
       {/each}
     </div>
@@ -271,6 +284,8 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto 1fr auto auto;
     --cw: min(18cqw, 11cqh);
+    /* whole dots, where the browser can round */
+    --cw: round(down, min(18cqw, 11cqh), 4px);
   }
   header {
     display: flex;
@@ -298,6 +313,11 @@
   .minus {
     color: var(--warn);
   }
+  .heads,
+  .drinks,
+  .list {
+    --rendering: auto;
+  }
   .heads {
     flex: 1 1 0;
     min-width: 0;
@@ -306,11 +326,16 @@
     padding: 8px 4px 8px 12px;
     background: none;
     border: 0;
+    box-shadow: none;
   }
   .heads span {
     flex: 0 1 30px;
     min-width: 0;
     height: 30px;
+  }
+  .away {
+    opacity: 0.35;
+    filter: grayscale(1);
   }
   .heads span:last-child {
     flex: none;
@@ -337,7 +362,6 @@
     padding: 20px 16px max(16px, env(safe-area-inset-bottom));
     color: var(--ink);
     background: var(--paper);
-    border-radius: 20px 20px 0 0;
   }
   .list h2 {
     margin: 0;
@@ -353,12 +377,12 @@
   }
   .list li {
     display: grid;
-    grid-template-columns: 40px 1fr;
+    grid-template-columns: 56px 1fr;
     align-items: center;
     gap: 10px;
   }
   .list li span {
-    height: 40px;
+    height: 56px;
   }
   .list p {
     margin: 0;
@@ -374,13 +398,14 @@
     height: 48px;
     background: none;
     border: 0;
+    box-shadow: none;
     padding: 12px;
   }
   .menu svg {
     display: block;
     stroke: var(--paper);
-    stroke-width: 2;
-    stroke-linecap: round;
+    stroke-width: 3;
+    stroke-linecap: butt;
   }
 
   .opponent {
@@ -390,16 +415,26 @@
     column-gap: 12px;
     padding: 8px 16px 0;
   }
+  .foe {
+    margin: 0 0 4px;
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  .foe strong {
+    font: 700 15px/1.2 var(--display);
+    color: var(--gold);
+  }
   .portrait {
-    grid-row: span 2;
-    width: min(28cqw, 15cqh);
-    height: min(28cqw, 15cqh);
+    grid-row: span 3;
+    /* 116 dots */
+    width: 116px;
+    aspect-ratio: 1;
   }
   .quote {
     justify-self: start;
     margin: 0;
     padding: 8px 12px;
-    border-radius: 14px 14px 14px 2px;
+    border: 3px solid var(--edge);
     background: var(--paper);
     color: var(--ink);
     font: 600 16px/1.25 var(--display);
@@ -425,11 +460,10 @@
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
     padding: 0 16px;
-    background:
-      repeating-linear-gradient(90deg, #fff3 0 10px, transparent 10px 20px),
-      repeating-linear-gradient(0deg, #fff3 0 10px, transparent 10px 20px), var(--cloth);
+    background: var(--cloth) url('../../assets/cloth.png') 0 0 / 48px;
     margin: 8px 0;
-    border-block: 3px solid #fff5;
+    border-block: 4px solid var(--edge);
+    box-shadow: inset 0 4px 0 #0003;
   }
   .scores {
     display: grid;
@@ -442,7 +476,6 @@
     font-size: 13px;
     color: var(--ink);
     background: var(--paper);
-    border-radius: 8px;
   }
   .scores strong {
     display: block;
@@ -458,14 +491,14 @@
     position: absolute;
     top: 0;
     left: 0;
-    transform: rotate(-6deg);
+    transform: none;
   }
   .slot.mine {
     top: auto;
     left: auto;
     right: 0;
     bottom: 0;
-    transform: rotate(5deg);
+    transform: none;
   }
   .stock {
     position: relative;
@@ -510,7 +543,6 @@
     line-height: 1.3;
     color: var(--ink);
     background: var(--paper);
-    border-radius: 8px;
   }
   .trump span {
     display: flex;
@@ -562,20 +594,20 @@
     font-variant-numeric: tabular-nums;
   }
   .bar {
-    height: 10px;
-    border-radius: 5px;
-    background: #0007;
+    height: 16px;
+    padding: 3px;
+    background: var(--edge);
     overflow: hidden;
   }
   .bar i {
     display: block;
     height: 100%;
-    background: var(--gold);
+    background: repeating-linear-gradient(90deg, transparent 0 6px, #0005 6px 8px), var(--gold);
     transform-origin: left;
     transition: transform 0.4s ease-out;
   }
   .bar .hot {
-    background: var(--warn);
+    background: repeating-linear-gradient(90deg, transparent 0 6px, #0005 6px 8px), var(--warn);
   }
   .drinks {
     display: flex;
@@ -602,6 +634,13 @@
     display: block;
     font-size: 13px;
     font-weight: 400;
+  }
+  .suit {
+    display: inline-flex;
+    margin-left: 5px;
+    padding: 2px;
+    vertical-align: middle;
+    background: var(--paper);
   }
   .danger {
     background: var(--danger);
@@ -641,7 +680,33 @@
     padding-top: 16px;
     min-height: calc(var(--cw) * 1.5 + 16px);
   }
-  @container (height < 520px) {
+  @container (height < 640px) {
+    .foe {
+      order: -1;
+      grid-column: 1 / -1;
+      margin-bottom: 2px;
+      font-size: 12px;
+    }
+    .portrait {
+      grid-row: span 2;
+      width: 16cqh;
+      --rendering: auto;
+    }
+    .moves button {
+      padding: 4px 8px;
+      font-size: 13px;
+    }
+    .hint {
+      font-size: 13px;
+    }
+    .tricks {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .trick {
+      padding: 2px;
+      font-size: 12px;
+    }
     .scores {
       gap: 4px;
     }
@@ -674,14 +739,13 @@
     padding: 0;
     border: 0;
     background: none;
-    border-radius: calc(var(--cw) * 0.09);
     transition:
       transform 0.15s ease-out,
       filter 0.15s;
   }
   .lifted {
     transform: translateY(-14px);
-    box-shadow: 0 0 0 3px var(--gold);
+    outline: 3px solid var(--gold);
   }
   .forbidden {
     filter: brightness(0.6) saturate(0.4);

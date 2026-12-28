@@ -1,6 +1,6 @@
 # Spielregeln
 
-PLAN.md verweist auf Spielregeln in einer CLAUDE.md, die nie im Repo gelandet ist. Dieses Dokument füllt die Lücke. Was mit **Annahme** markiert ist, steht weder im Plan noch in den üblichen Schnapsen-Regeln und darf jederzeit geändert werden. Alle Zahlen stehen in `src/lib/engine/config.ts`.
+Die Grundregeln stehen in der [CLAUDE.md](CLAUDE.md). Hier steht, was dazugekommen ist und wie Einzelfälle entschieden sind. Was mit **Annahme** markiert ist, darf jederzeit geändert werden. Alle Zahlen stehen in `src/lib/engine/config.ts`.
 
 ## Schnapsen
 
@@ -17,19 +17,52 @@ Gespielt wird das normale Schnapsen zu zweit mit 20 Karten (Ass 11, Zehner 10, K
 
 ## Tricks
 
-Alle Tricks gehen nur, wenn du am Zug bist, und jeder höchstens einmal pro Zug.
+Alle Tricks gehen nur, wenn du ausspielst, und jeder einmal pro Runde. Mehrere im selben Zug sind erlaubt.
 
 | Trick | Wirkung | Grundkosten |
 |---|---|---|
-| Spicken | Zeigt die oberste verdeckte Karte im Stock. Ist sie schon bekannt, die nächste. | 6 |
-| Trumpfwechsel | Die gewählte Handkarte wird heimlich gegen die offene Trumpfkarte getauscht. Ihre Farbe ist ab dann Trumpf. | 12 |
-| Ass im Ärmel | Die gewählte Handkarte verschwindet im Ärmel, dafür kommt das Ass derselben Farbe auf die Hand. Einmal pro Runde. | 15 |
+| Spicken | Zeigt die oberste verdeckte Karte im Stock. Ist sie schon bekannt, die nächste. Nur bei offenem Stock. | 10 |
+| Trumpfwechsel | Tauscht eine Handkarte gegen die offene Trumpfkarte, ihre Farbe ist ab dann Trumpf. Nur mit einer anderen Farbe und ab 3 Karten im offenen Stock. | 30 |
+| Ass im Ärmel | Tauscht eine beliebige Handkarte gegen das Ass im Ärmel. Geht auch bei zugedrehtem oder leerem Stock. | 25 |
 
-Wirkung und Grundkosten sind **Annahmen**. Aus dem Plan stammen nur die Namen, die +35 beim doppelten Ass, der Abbau und das Wachstum pro Stage.
-
-- Ein verschwundenes Blatt ist für die Runde weg.
-- Liegen zwei gleiche Asse im selben Stich, gewinnt das zuerst gespielte. **Annahme**
+- Die Farbe des Asses wird zu Beginn jeder Runde ausgelost und steht am Button. Hast du das echte Ass dieser Farbe auf der Hand, ist der Trick gesperrt.
+- Sobald beide gleichen Asse in Stichen gefallen sind, kostet das 35 extra. Liegen sie im selben Stich, gewinnt das zuerst gespielte.
+- Eine weggetauschte Karte ist für die Runde weg.
 - Ein ehrlicher Stich ist einer, in dem du seit dem letzten Stich keinen Trick benutzt hast.
+- Auch ein abgebrochener Run zählt für den Rekord.
+
+## Gegner
+
+In Stage 1 sitzt der Sepp. Jede 3. Stage ist ein Boss, jede 9. ein Endboss, dazwischen kommen die anderen. Keiner wiederholt sich, bevor alle dran waren, die in dieser Stage kommen können. Ein besiegter Boss bringt 25 € extra, ein Endboss 50 €. Wer als Nächstes kommt, steht im Wirtshaus.
+
+| Gegner | Regel | Siege im Test |
+|---|---|---|
+| Der Sepp | keine | 66 % |
+| Der Betrunkene | Spielt etwa jede dritte Karte, ohne hinzuschauen | 79 % |
+| Die Oma | Tricks kosten 50 % mehr Verdacht | 59 % |
+| Der Dechant | Tricks, bei denen eine Herzkarte getauscht wird, kosten doppelt | 57 % |
+| Der Gendarm | Ehrliche Stiche senken den Verdacht nicht, auch nicht mit dem Pfarrer | 60 % |
+
+### Bosse
+
+Ihre Regeln treffen nur dich.
+
+| Boss | Ab Stage | Regel | Siege im Test |
+|---|---|---|---|
+| Der Wirt | 3 | Jede Runde eine andere Hausregel: nicht zudrehen, keine Ansagen oder die Trumpfkarte bleibt liegen | 50 % |
+| Der Detektiv | 3 | Sperrt jede Runde einen anderen Trick | 58 % |
+| Die Tratschn | 3 | Jeder verlorene Stich bringt 5 Verdacht | 52 % |
+| Der Steuerprüfer | 3 | Jeder Trick kostet 15 €, auch auf Schulden | 61 % |
+| Der Bestatter | 3 | 2 Karten der Starthand bleiben verdeckt, bis sie gespielt oder getauscht sind | – |
+| Der Förster | 3 | Jede Runde zählt eine andere Farbe nichts | 47 % |
+| Der Großbauer | 6 | Doppelter Einsatz, startet mit 1 Siegpunkt | 46 % |
+| Der Zöllner | 6 | Zehner zählen nichts, auch nicht mit dem Zehentbauer | 41 % |
+| Der Bürgermeister | 6 | Jede Runde ist ein zufälliger Gast ohne Wirkung | 75 %, sonst 82 % |
+| Der Notar | 6 | Du brauchst 75 Punkte statt 66 | 52 % |
+| **Endboss:** Die Stammtisch-Legende | 9 | 10 Punkte extra pro Runde ab dem ersten Stich | 45 % |
+| **Endboss:** Der Krampus | 9 | Jede Runde die Regel eines anderen Gegners, dazu 7 Punkte extra | 45 % |
+
+Die Siege stammen aus je 1500 simulierten Matches, der Sepp in Stage 1, alle anderen in Stage 3, mit Trumpfwechsel als einzigem Trick und ohne Gäste. Nur beim Bürgermeister saßen 3 Gäste am Tisch. Beim Bestatter fehlt ein Wert, weil der Testspieler die verdeckten Karten kennt. Der Dechant heißt nicht Pfarrer, weil der schon Stammgast ist.
 
 ## Wirtshaus
 
@@ -85,14 +118,14 @@ Simulierte Runs mit einem einfachen Spieler, der wie der Gegner zieht (`src/lib/
 
 | Spielweise | Stage im Schnitt |
 |---|---|
-| Ehrlich, ohne Gäste | 2,1 |
-| Mäßig schummeln (Verdacht unter 50), ohne Gäste | 2,5 |
-| Immer schummeln, ohne Gäste | 1,6 |
-| Mäßig schummeln und Gäste kaufen | 3,1 |
+| Ehrlich, ohne Gäste | 2,0 |
+| Mäßig schummeln (Verdacht unter 50), ohne Gäste | 2,4 |
+| Immer schummeln, ohne Gäste | 1,3 |
+| Mäßig schummeln und Gäste kaufen | 3,6 |
 | Mäßig schummeln mit vollem Tisch ab Stage 1 | 10 |
 
 Nach dem ersten Match hat dieser Spieler meist 30 bis 60 €. Er nutzt die Gäste nicht gezielt, ein Mensch sollte weiter kommen. Nachrechnen mit `npx vitest run --disable-console-intercept simulation`.
 
-## Gegner
+## Spielweise der Gegner
 
-**Annahme:** Er sagt Paare an und tauscht den Trumpfbuben, sobald es geht, spart Asse und Zehner, sticht wertvolle Karten und dreht zu, wenn seine sicheren Stiche für 66 reichen. Vom Schummeln merkt er nur den Verdacht.
+**Annahme:** Alle spielen nach derselben Heuristik. Der Gegner sagt Paare an und tauscht den Trumpfbuben, sobald es geht, spart Asse und Zehner, sticht wertvolle Karten und dreht zu, wenn seine sicheren Stiche für 66 reichen. Vom Schummeln merkt er nur den Verdacht.

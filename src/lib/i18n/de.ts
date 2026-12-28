@@ -1,11 +1,12 @@
 import { CONFIG } from '../engine/config.ts'
+import { type FoeId, type HouseRule } from '../engine/foes.ts'
 import { type DrinkId, type GuestId } from '../engine/guests.ts'
 
 interface Named {
   name: string
   text: string
 }
-const { guests: G, drinks: D } = CONFIG
+const { guests: G, drinks: D, foes: F } = CONFIG
 const percent = (x: number) => Math.round(x * 100)
 
 export const de = {
@@ -33,6 +34,8 @@ export const de = {
   letters: { A: 'A', '10': '10', K: 'K', Q: 'D', J: 'B' },
   yourHand: 'Deine Karten',
   hintPick: 'Du bist dran. Tipp eine Karte an.',
+  hiddenCard: 'Verdeckte Karte',
+  hintAnswer: 'Du bist dran. Tricks gehen nur, wenn du ausspielst.',
   hintPlay: 'Nochmal tippen zum Ausspielen.',
   hintMarriage: (points: number) => `Nochmal tippen: ansagen für ${points}.`,
   hintDouble: 'Dieses Ass lag schon am Tisch. Das fällt auf!',
@@ -43,15 +46,17 @@ export const de = {
   jack: 'Buben tauschen',
   tricks: { peek: 'Spicken', swap: 'Trumpfwechsel', ace: 'Ass im Ärmel' },
   trickNeedsCard: 'Dafür zuerst eine Karte anheben.',
-  aceSeen: (extra: number) => `Dieses Ass ist schon gefallen. Spielst du es aus, kostet das extra +${extra}. Nochmal tippen, wenn du es trotzdem willst.`,
+  aceSeen: (extra: number) => `Das echte Ass ist schon gefallen. Spielst du deines aus, kostet das extra +${extra}. Nochmal tippen, wenn du es trotzdem willst.`,
   trickCaught: 'Damit fliegst du auf! Nochmal tippen, wenn du es trotzdem willst.',
   roundWon: 'Runde gewonnen',
   roundLost: 'Runde verloren',
   targetLost: 'Der Gegner hat 66 erreicht',
-  reason: { target: '66 erreicht', lastTrick: 'Letzter Stich', closeFailed: 'Zugedreht und nicht geschafft' },
+  reached: (points: number) => `${points} erreicht`,
+  reason: { lastTrick: 'Letzter Stich', closeFailed: 'Zugedreht und nicht geschafft' },
   gamePoints: (n: number) => (n === 1 ? '1 Siegpunkt' : `${n} Siegpunkte`),
   next: 'Weiter',
   matchWon: (stage: number) => `Match gewonnen. Weiter mit Stage ${stage}, der Gegner passt dann besser auf.`,
+  bossBeaten: (money: string) => `Boss geschlagen: ${money} extra.`,
   overCaught: 'Rausgeflogen',
   overLost: 'Match verloren',
   overBy: {
@@ -59,8 +64,9 @@ export const de = {
     swap: 'Beim Trumpfwechsel erwischt.',
     ace: 'Mit dem Ass im Ärmel erwischt.',
     doubleAce: 'Dasselbe Ass lag zweimal am Tisch.',
+    gossip: 'Die Tratschn hat so lange geredet, bis es alle wussten.',
   },
-  overLostText: 'Der Gegner hat das Match gewonnen.',
+  overLostText: (foe: string) => `Verloren gegen: ${foe}.`,
   tricksUsed: 'Genutzte Tricks',
   again: 'Nochmal',
   menu: 'Menü',
@@ -92,7 +98,41 @@ export const de = {
     leave: (stage: number) => `Weiter zu Stage ${stage}`,
     leaveFree: 'Ohne Gast starten',
     start: 'Los geht’s',
+    nextFoe: 'Als Nächstes',
     close: 'Schließen',
+  },
+  boss: 'Boss',
+  finalBoss: 'Endboss',
+  foes: {
+    sepp: { name: 'Der Sepp', text: 'Spielt ganz normal.' },
+    drunk: { name: 'Der Betrunkene', text: 'Etwa jede dritte Karte spielt er, ohne hinzuschauen.' },
+    granny: { name: 'Die Oma', text: `Merkt alles: Tricks kosten ${percent(F.granny - 1)} % mehr Verdacht.` },
+    dean: { name: 'Der Dechant', text: 'Tricks mit einer Herzkarte kosten doppelt Verdacht.' },
+    gendarme: { name: 'Der Gendarm', text: 'Ehrliche Stiche senken den Verdacht nicht.' },
+    host: { name: 'Der Wirt', text: 'Jede Runde eine neue Hausregel, aber nur für dich.' },
+    farmer: { name: 'Der Großbauer', text: `Doppelter Einsatz, und er startet mit ${F.farmer.matchPoints} Siegpunkt.` },
+    legend: { name: 'Die Stammtisch-Legende', text: `Hat ab dem ersten Stich ${F.legend} Punkte extra, in jeder Runde.` },
+    detective: { name: 'Der Detektiv', text: 'Sperrt jede Runde einen deiner Tricks.' },
+    gossip: { name: 'Die Tratschn', text: `Jeder Stich, den du verlierst, bringt ${F.gossip} Verdacht.` },
+    taxman: { name: 'Der Steuerprüfer', text: `Jeder Trick kostet dich ${F.taxman} €.` },
+    undertaker: { name: 'Der Bestatter', text: `Du siehst ${F.undertaker} Karten deiner Starthand nicht.` },
+    forester: { name: 'Der Förster', text: 'Jede Runde zählt eine andere Farbe für dich nichts.' },
+    customs: { name: 'Der Zöllner', text: 'Zehner zählen für dich nichts.' },
+    mayor: { name: 'Der Bürgermeister', text: 'Schickt jede Runde einen deiner Gäste vor die Tür.' },
+    notary: { name: 'Der Notar', text: `Du brauchst ${F.notary} Punkte statt ${CONFIG.target}.` },
+    krampus: { name: 'Der Krampus', text: `Jede Runde eine andere Gemeinheit, dazu ${F.krampus} Punkte extra ab dem ersten Stich.` },
+  } satisfies Record<FoeId, Named> as Record<FoeId, Named>,
+  house: {
+    noClose: 'Hausregel: Du darfst nicht zudrehen.',
+    noMarriage: 'Hausregel: Deine Ansagen zählen nicht.',
+    noTrump: 'Hausregel: Finger weg von der Trumpfkarte.',
+  } satisfies Record<HouseRule, string> as Record<HouseRule, string>,
+  /** What a rule that changes means in this round. */
+  now: {
+    deadSuit: (suit: string) => `Diese Runde zählt ${suit} für dich nichts.`,
+    banned: (trick: string) => `Diese Runde gesperrt: ${trick}.`,
+    away: (guest: string) => `Diese Runde ohne Wirkung: ${guest}.`,
+    nobodyAway: 'Er findet keinen Gast zum Hinausschicken.',
   },
   free: 'gratis',
   drinkAgain: 'Nochmal tippen zum Trinken.',
@@ -148,13 +188,13 @@ export const de = {
       '66 erreicht. Zwei Siegpunkte und 40 € für dich. Mit 3 Siegpunkten gewinnst du das Match.',
     ],
     cheating: [
-      'Ehrlich kommst du nicht weit. Also schummelst du. Jeder Trick kostet Verdacht, und bei 100 fliegst du raus.',
+      'Ehrlich kommst du nicht weit. Also schummelst du. Jeder Trick geht einmal pro Runde, wenn du ausspielst. Er kostet Verdacht, und bei 100 fliegst du raus.',
       'Mit „Spicken“ siehst du die nächste Karte im Stock. Sie bleibt sichtbar, bis sie jemand zieht.',
       'Heb den Karo-Buben an und tipp auf „Trumpfwechsel“. Er tauscht mit der offenen Karte, und Karo wird Trumpf.',
-      'Heb den Kreuz-Buben an und tipp auf „Ass im Ärmel“. Er verschwindet, dafür hast du das Kreuz-Ass. Das geht einmal pro Runde.',
+      'Am Button siehst du, welches Ass im Ärmel steckt, hier Kreuz. Heb den Kreuz-Buben an und tipp auf „Ass im Ärmel“: Er verschwindet, dafür hast du das Ass.',
       'Spiel dein falsches Kreuz-Ass aus.',
-      'Pech: Der Gegner hatte das echte. Liegt dasselbe Ass zweimal am Tisch, kostet das 35 Verdacht extra.',
-      'Ein ehrlicher Stich senkt den Verdacht um 1, ein gewonnenes Match um 30. Mit jeder Stage passt der Gegner besser auf.',
+      'Pech: Der Gegner hatte das echte. Dasselbe Ass zweimal am Tisch kostet 35 extra. Das macht 100, und du fliegst raus. Zum Glück nur zur Übung.',
+      'Ein ehrlicher Stich senkt den Verdacht um 1, ein gewonnenes Match um 30. In jeder Stage sitzt ein anderer Gegner da, und alle passen immer besser auf.',
     ],
   },
   quotes: {

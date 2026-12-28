@@ -43,10 +43,12 @@ test('part 1 can be played as described and ends with a won, closed round', () =
   expect(walk(LESSONS.basics)).toMatchObject({ round: { result: { winner: 0, points: 2 } }, money: 40, suspicion: 0 })
 })
 
-test('part 2 shows all three tricks and the double ace', () => {
+test('part 2 shows all three tricks and gets caught with the double ace', () => {
   const run = walk(LESSONS.cheating)
   const { peek, swap, ace } = CONFIG.tricks
   expect(run.suspicion).toBe(peek + swap + ace + CONFIG.doubleAce)
+  // the text says that this is exactly enough
+  expect(run.over).toEqual({ reason: 'caught', by: 'doubleAce' })
   expect(run.used).toEqual({ peek: 1, swap: 1, ace: 1 })
 })
 

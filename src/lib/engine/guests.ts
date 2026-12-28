@@ -1,6 +1,6 @@
 import { CONFIG } from './config.ts'
 import { shuffle } from './rng.ts'
-import { finish, score } from './round.ts'
+import { finish, score, targetOf } from './round.ts'
 import { type Run } from './run.ts'
 
 /** Regulars sit at your table for the rest of the run. Every kind exists once. What they do is described in REGELN.md. */
@@ -60,7 +60,8 @@ export type ShopAction =
   | { type: 'reroll' }
 export type DrinkAction = { type: 'drink'; drink: DrinkId; card?: number }
 
-export const has = (run: Run, guest: GuestId) => run.guests.includes(guest)
+/** Whether the guest is at the table and not sent away for this round. */
+export const has = (run: Run, guest: GuestId) => run.guests.includes(guest) && run.round.mods.away !== guest
 export const sellPrice = (guest: GuestId) => Math.floor(GUESTS[guest] / 2)
 export const rerollPrice = (shop: Shop) => CONFIG.reroll * (shop.rerolls + 1)
 
@@ -147,7 +148,7 @@ export function doDrink(run: Run, { drink, card }: DrinkAction) {
   else if (drink === 'tea') mods.drunk = true
   else if (drink === 'rowan') {
     mods.head += CONFIG.drinks.rowan
-    if (score(r, 0) >= CONFIG.target) finish(r, 0, 'target')
+    if (score(r, 0) >= targetOf(r, 0)) finish(r, 0, 'target')
   } else {
     const hand = r.hands[0]
     const at = hand.findIndex((c) => c.id === card)

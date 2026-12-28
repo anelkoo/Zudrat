@@ -10,6 +10,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false,
+      workbox: { globPatterns: ['**/*.{js,css,html,png,svg,woff2}'] },
       manifest: {
         name: 'Zudrat',
         short_name: 'Zudrat',

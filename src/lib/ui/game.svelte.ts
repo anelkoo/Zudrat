@@ -1,6 +1,6 @@
-import { type Card } from '../engine/cards.ts'
+import { type Card, sameFace } from '../engine/cards.ts'
 import { type Move, type View, choose, viewFor } from '../engine/opponent.ts'
-import { type Trick, legalCards } from '../engine/round.ts'
+import { type Trick, legalCards, playedCards } from '../engine/round.ts'
 import { type Action, type Run, step } from '../engine/run.ts'
 import { type Texts, type QuoteKind } from '../i18n/de.ts'
 
@@ -16,6 +16,12 @@ interface Options {
 }
 
 const moodOf = (suspicion: number) => (suspicion >= 90 ? 3 : suspicion >= 70 ? 2 : suspicion >= 40 ? 1 : 0)
+/** An ace whose twin is already on the table. */
+function playsTwin({ round }: Run, id: number): boolean {
+  const card = round.hands[round.turn].find((c) => c.id === id)
+  return card?.rank === 'A' && playedCards(round).some((c) => sameFace(c, card))
+}
+
 const MOOD_QUOTES = ['calm', 'wary', 'alert', 'furious'] as const
 
 /** Runs one game at the table: applies moves, lets the opponent answer, keeps finished tricks visible for a moment. */
@@ -102,7 +108,7 @@ export class Game {
       this.#say(won ? 'loses' : 'wins')
       emit(won ? 'win' : 'lose')
     } else if (action.type === 'next') this.#say(MOOD_QUOTES[mood])
-    else if (action.type === 'play' && run.suspicion > before.suspicion) this.#say('doubleAce')
+    else if (action.type === 'play' && playsTwin(before, action.card)) this.#say('doubleAce')
     else if (action.type === 'drink' && action.drink === 'tea') this.#say('drunk')
     else if (mood > moodOf(before.suspicion)) this.#say(MOOD_QUOTES[mood])
     else if (action.type === 'close') this.#say(before.round.turn === 1 ? 'closes' : 'youClose')
