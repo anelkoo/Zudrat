@@ -136,13 +136,18 @@ src/lib/engine/editions.ts   Editionen der Spielkarten
 src/lib/engine/vouchers.ts   Gutscheine
 src/lib/engine/drinks.ts     Stamperl
 src/lib/engine/shop.ts       Wirtshaus: Angebot, Preise, Kaufen
+src/lib/engine/packs.ts      Packerl: 1 aus 3
+src/lib/engine/ways.ts       Heimweg und Begegnungen
+src/lib/engine/bosses.ts     Hausregeln der Bosse
+src/lib/engine/starts.ts     Startpackl und Stufen
+src/lib/storage/progress.ts  Statistik, Sammlung, Freischaltungen, Seeds, Tagesrunde
 art/                         Bilder und Zeichnungen für die Sprites
 src/**/*.test.ts             Vitest, neben dem Code
 ```
 
 ### Neue Inhalte
 
-Gäste, Gegner, Stoßkarten, Editionen und Gutscheine sind Einträge in Tabellen. Ein neuer Eintrag braucht: die Daten, Texte in `de.ts` und `en.ts`, ein Bild und eine Prüfung im passenden Test (`EFFECTS` oder `RULES`). Fehlt etwas davon, schlagen Typprüfung oder Tests fehl. Die Engine fragt nie, wer gegenübersitzt, sondern nur die `Mods` der Runde.
+Gäste, Gegner, Stoßkarten, Editionen, Gutscheine, Hausregeln, Startpackl, Stufen und Orte am Heimweg sind Einträge in Tabellen. Ein neuer Eintrag braucht: die Daten, Texte in `de.ts` und `en.ts`, ein Bild und eine Prüfung im passenden Test (`EFFECTS` oder `RULES`). Fehlt etwas davon, schlagen Typprüfung oder Tests fehl. Die Engine fragt nie, wer gegenübersitzt, sondern nur die `Mods` der Runde.
 
 ## Reihenfolge
 
@@ -166,7 +171,7 @@ Besonders testen: Farb- und Stichzwang, Ansage ohne Stich, Wertung nach gescheit
 ### Bewusst nicht wie Balatro
 
 - Der Multi vergrößert nur deine Schnapsen-Punkte auf dem Weg zum Ziel. Es gibt keine Handwertungen und keine Chips.
-- Das Wirtshaus öffnet nur nach einem gewonnenen Match, nicht nach jeder Runde. Statt Jokern sitzen Stammgäste am Tisch, sie gelten nur für den laufenden Run.
+- Das Wirtshaus öffnet nur nach einem gewonnenen Match, nicht nach jeder Runde. Danach kommt der Heimweg. Statt Jokern sitzen Stammgäste am Tisch, sie gelten nur für den laufenden Run.
 - Kein CRT-Look, kein wirbelnder Hintergrund
 
 ## Später, nicht im Prototyp bauen
