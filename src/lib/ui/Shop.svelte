@@ -123,6 +123,8 @@
 
 <style>
   .shop {
+    /* the portraits are shown smaller than they are */
+    --rendering: auto;
     height: 100%;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
@@ -193,7 +195,7 @@
   }
   li {
     display: grid;
-    grid-template-columns: 64px 1fr auto;
+    grid-template-columns: 80px 1fr auto;
     align-items: center;
     gap: 12px;
     padding: 8px;
@@ -208,10 +210,11 @@
     background: #0003;
   }
   .face {
-    height: 64px;
+    align-self: start;
+    height: 80px;
   }
   .glass {
-    padding: 8px;
+    padding: 4px;
     background: #5d3a22;
   }
   li button {
@@ -257,7 +260,6 @@
     margin-bottom: 8px;
   }
   .next span {
-    --rendering: auto;
     height: 72px;
   }
   .next strong {

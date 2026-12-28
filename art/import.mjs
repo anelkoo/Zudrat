@@ -1,48 +1,38 @@
-// Brings a generated picture onto its own pixel grid and removes the magenta background:
+// Brings a generated picture onto a pixel grid and removes the magenta background:
 // node art/import.mjs picture.jpg name   ->   art/painted/name.png
 import { writeFileSync } from 'node:fs'
 import { get, image, png, read, set } from './image.mjs'
 
-const COLORS = 96
+const COLORS = 256
 const [, , file, name] = process.argv
 const src = read(file)
 
-/** The dots of a generated picture are bigger than its pixels. Edges repeat at the width of a dot. */
-function dotsAcross() {
-  const edges = new Float64Array(src.w)
-  for (let y = 0; y < src.h; y += 2)
-    for (let x = 1; x < src.w; x++) {
-      const at = (y * src.w + x) * 4
-      for (let i = 0; i < 3; i++) edges[x] += Math.abs(src.px[at + i] - src.px[at - 4 + i])
-    }
-  let best = [0, 0]
-  for (let dots = 100; dots <= 640; dots++) {
-    let [re, im] = [0, 0]
-    edges.forEach((e, x) => {
-      re += e * Math.cos((2 * Math.PI * x * dots) / src.w)
-      im += e * Math.sin((2 * Math.PI * x * dots) / src.w)
-    })
-    if (Math.hypot(re, im) > best[0]) best = [Math.hypot(re, im), dots]
+/** Generated dots are rarely all the same size, so every picture gets this grid. Portraits are then about 114 dots wide. */
+const DOTS = 400
+const w = DOTS
+const h = Math.round((w * src.h) / src.w)
+const step = src.w / w
+
+/** The color closest to all others in a dot, which is the one most of it has. Never a mix of two. */
+function main(samples) {
+  let best = [Infinity, null]
+  for (const c of samples) {
+    let sum = 0
+    for (const d of samples) sum += Math.abs(c[0] - d[0]) + Math.abs(c[1] - d[1]) + Math.abs(c[2] - d[2])
+    if (sum < best[0]) best = [sum, c]
   }
   return best[1]
 }
-
-const w = dotsAcross()
-const h = Math.round((w * src.h) / src.w)
-const step = src.w / w
-console.log(`${src.w}x${src.h}, ${w}x${h} dots`)
-
-// the middle of every dot, the edges are blurred by the jpg
 const small = image(w, h)
-const median = (list) => list.sort((a, b) => a - b)[list.length >> 1]
 for (let y = 0; y < h; y++)
   for (let x = 0; x < w; x++) {
     const samples = []
-    for (const j of [0.32, 0.5, 0.68]) for (const i of [0.32, 0.5, 0.68]) samples.push(get(src, Math.floor((x + i) * step), Math.floor((y + j) * step)))
-    set(small, x, y, [0, 1, 2].map((i) => median(samples.map((s) => s[i]))))
+    for (const j of [0.1, 0.3, 0.5, 0.7, 0.9]) for (const i of [0.1, 0.3, 0.5, 0.7, 0.9]) samples.push(get(src, Math.floor((x + i) * step), Math.floor((y + j) * step)))
+    set(small, x, y, main(samples))
   }
 
-const magenta = ([r, g, b]) => Math.min(r, b) > 150 && g < 0.55 * Math.min(r, b) && Math.abs(r - b) < 90
+// also what only shines through, like steam
+const magenta = ([r, g, b]) => Math.min(r, b) > 140 && Math.min(r, b) - g > 60 && Math.abs(r - b) < 90
 const around = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([i, j]) => [x + i, y + j]).filter(([i, j]) => i >= 0 && j >= 0 && i < w && j < h)
 const empty = new Uint8Array(w * h)
 const seen = new Uint8Array(w * h)
@@ -58,7 +48,7 @@ for (let y = 0; y < h; y++)
           seen[b * w + a] = 1
           patch.push([a, b])
         }
-    if (patch.length < 120) holes.push(patch)
+    if (patch.length < 30) holes.push(patch)
     else for (const [i, j] of patch) empty[j * w + i] = 1
   }
 

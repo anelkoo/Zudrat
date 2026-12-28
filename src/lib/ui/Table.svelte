@@ -313,6 +313,11 @@
   .minus {
     color: var(--warn);
   }
+  .heads,
+  .drinks,
+  .list {
+    --rendering: auto;
+  }
   .heads {
     flex: 1 1 0;
     min-width: 0;
@@ -372,12 +377,12 @@
   }
   .list li {
     display: grid;
-    grid-template-columns: 40px 1fr;
+    grid-template-columns: 56px 1fr;
     align-items: center;
     gap: 10px;
   }
   .list li span {
-    height: 40px;
+    height: 56px;
   }
   .list p {
     margin: 0;

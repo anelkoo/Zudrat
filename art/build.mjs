@@ -82,10 +82,40 @@ function sheet(columns) {
 
 // ---------- painted pictures, brought in by art/import.mjs
 
-/** Painted portraits are this big, the drawn ones are doubled to fit. */
+/** Width and height of a painted portrait, and of a glass. */
 const PORTRAIT = 116
-/** File in art/painted, portraits per row, and who is on it from the top left. */
-const PAINTED = [{ file: 'foes-1', perRow: 3, ids: ['sepp', 'drunk', 'granny', 'dean', 'gendarme', 'host', 'detective', 'gossip', 'taxman'] }]
+const GLASS = 96
+/** Three by three pictures on every file in art/painted, from the top left. */
+const PAINTED = {
+  'foes-1': ['sepp', 'drunk', 'granny', 'dean', 'gendarme', 'host', 'detective', 'gossip', 'taxman'],
+  'foes-2': ['undertaker', 'forester', 'farmer', 'customs', 'mayor', 'notary', 'legend', 'krampus', 'pickpocket'],
+  'guests-1': ['waitress', 'cardsharp', 'lookout', 'seer', 'smuggler', 'priest', 'musician', 'landlady', 'lawyer'],
+  'guests-2': ['couple', 'loafer', 'tither', 'earlybird', 'crowd', 'gambler', 'poacher', 'banker', 'daredevil'],
+  'drinks-1': ['apprentice', 'water', 'obstler', 'pine', 'apricot', 'gentian', 'walnut', 'rowan', 'tea'],
+}
+/** The wall behind every guest. */
+const WALLS = {
+  pickpocket: '#5b6b7a',
+  waitress: '#b9574a',
+  cardsharp: '#3f6b53',
+  lookout: '#4a5f8a',
+  seer: '#5d4380',
+  smuggler: '#2f5a6b',
+  priest: '#8a7a5c',
+  musician: '#c08a2e',
+  landlady: '#35523d',
+  lawyer: '#7a2f3a',
+  couple: '#d59aa0',
+  loafer: '#8fa36b',
+  tither: '#d2a94a',
+  earlybird: '#e08a4a',
+  crowd: '#4a7a4f',
+  gambler: '#a3231b',
+  poacher: '#2f4a35',
+  banker: '#6b8a9a',
+  daredevil: '#d9662e',
+  apprentice: '#a3b8c4',
+}
 
 /** Copies what is in this part of the picture to the bottom center of an empty frame. */
 function cut(img, x0, y0, size, frame) {
@@ -104,10 +134,15 @@ function cut(img, x0, y0, size, frame) {
   return out
 }
 
-function double(img, frame) {
-  const out = image(frame, frame)
-  const [dx, dy] = [(frame - img.w * 2) / 2, frame - img.h * 2]
-  for (let y = 0; y < img.h * 2; y++) for (let x = 0; x < img.w * 2; x++) set(out, x + dx, y + dy, get(img, x >> 1, y >> 1))
+/** Light in the middle, darker rings towards the edge. */
+function onWall(img, color) {
+  const out = image(img.w, img.h)
+  for (let y = 0; y < img.h; y++)
+    for (let x = 0; x < img.w; x++) {
+      const c = get(img, x, y)
+      const far = Math.hypot(x - img.w / 2, y - img.h * 0.4) / img.w
+      set(out, x, y, solid(c) ? c : tint(hex(color), far < 0.36 ? 0.12 : far < 0.52 ? 0 : -0.15))
+    }
   return out
 }
 
@@ -126,30 +161,15 @@ function flush(img, much) {
 }
 
 const painted = new Map()
-for (const { file, perRow, ids } of PAINTED) {
+for (const [file, ids] of Object.entries(PAINTED)) {
   const img = read(new URL(`painted/${file}.png`, import.meta.url))
-  const size = Math.floor(img.w / perRow)
-  ids.forEach((id, i) => painted.set(id, cut(img, (i % perRow) * size, Math.floor(i / perRow) * size, size, PORTRAIT)))
+  const size = Math.floor(img.w / 3)
+  ids.forEach((id, i) => painted.set(id, [img, (i % 3) * size, Math.floor(i / 3) * size, size]))
 }
+const portrait = (id) => cut(...painted.get(id), PORTRAIT)
 
 // ---------- small things drawn dot by dot
 
-const BADGES = {
-  waitress: ['.#.#.', '#####', '#####', '.###.', '..#..'],
-  cardsharp: ['.##.', '#..#', '####', '#..#', '#..#'],
-  seer: ['..#..', '.###.', '#####', '.###.', '.#.#.'],
-  priest: ['..#..', '..#..', '#####', '..#..', '..#..'],
-  musician: ['..##.', '..#.#', '..#..', '###..', '###..'],
-  lawyer: ['.###', '#...', '.##.', '...#', '###.'],
-  couple: ['.#...#.', '#.#.#.#', '#..#..#', '#.#.#.#', '.#...#.'],
-  tither: ['#.###', '#.#.#', '#.#.#', '#.#.#', '#.###'],
-  earlybird: ['###', '#..', '##.', '..#', '##.'],
-  crowd: ['..#..', '.###.', '#####', '.###.', '.#.#.'],
-  gambler: ['....###', '#.#...#', '.#..##.', '#.#...#', '....###'],
-  banker: ['#...#', '...#.', '..#..', '.#...', '#...#'],
-  daredevil: ['#', '#', '#', '.', '#'],
-  apprentice: ['.###', '#...', '###.', '#...', '.###'],
-}
 const ACE = ['.###.', '#...#', '#...#', '#####', '#...#', '#...#']
 
 /** Planks with grain, seamless. */
@@ -213,20 +233,12 @@ const drawing = async (name) => {
 }
 const { FOE_IDS } = await load('/src/lib/engine/foes.ts')
 const { GUEST_IDS, DRINK_IDS } = await load('/src/lib/engine/guests.ts')
-const [opponent, guest, glass, court] = await Promise.all(['Opponent', 'Guest', 'Glass', 'Court'].map(drawing))
+const court = await drawing('Court')
 const save = (name, img) => writeFileSync(new URL(`../src/assets/${name}.png`, import.meta.url), png(img))
 
-save('foes', sheet(FOE_IDS.map((foe) => [0, 1, 2, 3].map((mood) => {
-  const face = painted.get(foe)
-  return face ? flush(face, [0, 0, 0.3, 0.75][mood]) : double(outline(shade(pixelate(opponent({ foe, mood }), 48))), PORTRAIT)
-}))))
-save('guests', sheet(GUEST_IDS.map((id) => {
-  const img = shade(pixelate(guest({ guest: id }), 32))
-  const badge = BADGES[id]
-  const light = ['waitress', 'couple'].includes(id)
-  return [badge ? stamp(img, badge, 16 - Math.floor(badge[0].length / 2), 26, hex(light ? '#a3231b' : '#fbf4e3')) : img]
-})))
-save('drinks', sheet(DRINK_IDS.map((drink) => [outline(pixelate(glass({ drink }), 20))])))
+save('foes', sheet(FOE_IDS.map((foe) => [0, 0, 0.3, 0.75].map((anger) => flush(portrait(foe), anger)))))
+save('guests', sheet(GUEST_IDS.map((guest) => [onWall(portrait(guest), WALLS[guest])])))
+save('drinks', sheet(DRINK_IDS.map((drink) => [cut(...painted.get(drink), GLASS)])))
 save('court', sheet(['K', 'Q', 'J'].map((rank) => [true, false].map((red) => outline(shade(pixelate(court({ rank, red }), 24)))))))
 save('wood', wood())
 save('cloth', cloth())

@@ -130,7 +130,7 @@ src/lib/engine/run.ts        Spielzustand, Verdacht und Ablauf
 src/lib/ui/                  Svelte-Komponenten
 src/lib/engine/foes.ts       Gegner der Stages und ihre Regeln
 src/lib/engine/guests.ts     Stammgäste und Stamperl
-art/                         Zeichnungen für die Sprites
+art/                         Bilder und Zeichnungen für die Sprites
 src/**/*.test.ts             Vitest, neben dem Code
 ```
 
@@ -147,7 +147,7 @@ Besonders testen: Farb- und Stichzwang, Ansage ohne Stich, Wertung nach gescheit
 ## Stil
 
 - Pixelart: abgenutzter Holztisch, kariertes Tischtuch, warmes Wirtshauslicht, eigene Kartengrafik
-- Sprites liegen in `src/assets`. Die Zeichnungen dazu stehen in `art/`, `npm run art` erzeugt die Sprites neu.
+- Sprites liegen in `src/assets`, `npm run art` erzeugt sie aus `art/` neu. Gegner, Gäste und Stamperl sind gemalt, Bildkarten und Muster noch gezeichnet.
 - Gemalte Bilder (Figuren auf Magenta `#FF00FF`) holt `node art/import.mjs bild.jpg name` ins Raster nach `art/painted/`. Wer darauf ist, steht in `PAINTED` in `art/build.mjs`.
 - Echtes Raster: feste Farben, keine Weichzeichnung, keine runden Ecken
 - Beim Zudrehen brüllt der Wirt groß am Bildschirm: **„ZUDREHT!“**, mit Faust am Tisch
