@@ -6,7 +6,7 @@ import { assertValidRun } from '../engine/validate.ts'
 import { type Slots } from './slots.ts'
 
 /** Raise this whenever the shape of a run changes. Older saves need a step in migrate(). */
-export const VERSION = 3
+export const VERSION = 4
 const KEYS = ['run-a', 'run-b'] as const
 
 interface Saved {
@@ -42,7 +42,7 @@ function fromV1(old: Old): Old {
 }
 
 /** Version 2 had the same opponent in every stage, and the sleeve held an ace of any suit. */
-function fromV2({ turnTricks, ...old }: Old): Run {
+function fromV2({ turnTricks, ...old }: Old): Old {
   const { round } = old
   const used = [round.hands.flat(), round.stock, round.trumpCard ?? [], round.lead ?? [], round.sleeve, round.tricks.flatMap((t: Trick) => t.cards)]
     .flat()
@@ -57,20 +57,22 @@ function fromV2({ turnTricks, ...old }: Old): Run {
       ...round,
       aces: SUITS.filter((suit) => !used.includes(suit)).slice(0, Math.max(0, left)),
       cheated: turnTricks,
-      mods: { ...plainMods(), ...round.mods },
     },
   }
 }
 
 function migrate(version: number, run: Old): Run {
   if (version < 2) run = fromV1(run)
-  return version < 3 ? fromV2(run) : run
+  if (version < 3) run = fromV2(run)
+  // version 3 knew fewer opponents, so some of their rules are missing
+  run.round.mods = { ...plainMods(), ...run.round.mods }
+  return run
 }
 
 function decode(raw: unknown): { seq: number; run: Run } | null {
   try {
     const { version, seq, data, sum } = raw as Saved
-    if (![1, 2, VERSION].includes(version) || sum !== sumOf(version, seq, data)) return null
+    if (![1, 2, 3, VERSION].includes(version) || sum !== sumOf(version, seq, data)) return null
     const run = migrate(version, JSON.parse(data))
     assertValidRun(run)
     return { seq, run }

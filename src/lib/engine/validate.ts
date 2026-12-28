@@ -3,6 +3,7 @@ import { CONFIG } from './config.ts'
 import { FOE_IDS, HOUSE_RULES } from './foes.ts'
 import { DRINK_IDS, GUEST_IDS } from './guests.ts'
 import { type Run } from './run.ts'
+import { TRICKS } from './tricks.ts'
 
 const fail = (why: string): never => {
   throw new Error(`invalid save: ${why}`)
@@ -28,7 +29,12 @@ export function assertValidRun(run: Run) {
   if (typeof run.freeTrick !== 'boolean' || (run.shop && !Number.isInteger(run.shop.rerolls))) fail('shop')
 
   const r = run.round
-  if (![r.mods.head, r.mods.stake, r.mods.points, r.mods.cheats, r.mods.foeHead].every(Number.isInteger)) fail('mods')
+  if (![r.mods.head, r.mods.stake, r.mods.points, r.mods.cheats, r.mods.foeHead, r.mods.target].every(Number.isInteger)) fail('mods')
+  const { away, banned, curse, deadSuit, hidden } = r.mods
+  if (away !== null && !GUEST_IDS.includes(away)) fail('away')
+  if (banned !== null && !TRICKS.includes(banned)) fail('banned')
+  if (curse !== null && !FOE_IDS.includes(curse)) fail('curse')
+  if ((deadSuit !== null && !SUITS.includes(deadSuit)) || !Array.isArray(hidden)) fail('mods')
   if (r.mods.house !== null && !HOUSE_RULES.includes(r.mods.house)) fail('house rule')
   if (!Array.isArray(r.cheated) || !r.aces.every((suit) => SUITS.includes(suit)) || new Set(r.aces).size !== r.aces.length) fail('sleeve')
   if (!SUITS.includes(r.trump) || ![0, 1].includes(r.turn) || r.hands.length !== 2) fail('round')

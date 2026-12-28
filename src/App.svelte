@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { CONFIG } from './lib/engine/config.ts'
-  import { isBoss } from './lib/engine/foes.ts'
+  import { isBoss, rewardFor } from './lib/engine/foes.ts'
   import { matchWinner, startRun } from './lib/engine/run.ts'
   import { type Run } from './lib/engine/run.ts'
   import { euro, languageOf, textsFor } from './lib/i18n/index.ts'
@@ -169,13 +168,13 @@
     <div class="shade">
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="round-title">
         <h2 id="round-title">{result.winner === 0 ? t.roundWon : t.roundLost}</h2>
-        <p>{result.reason === 'target' && result.winner === 1 ? t.targetLost : t.reason[result.reason]}</p>
+        <p>{result.reason === 'target' && result.winner === 1 ? t.targetLost : result.reason === 'target' ? t.reached(game.run.round.mods.target) : t.reason[result.reason]}</p>
         <p class="total">
           {t.gamePoints(result.points)}, {euro(result.money!, true)}
         </p>
         <p>{t.match} {game.run.match[0]} : {game.run.match[1]}</p>
         {#if matchWinner(game.run) === 0}
-          {#if isBoss(game.run.foe)}<p>{t.bossBeaten(euro(CONFIG.bossReward))}</p>{/if}
+          {#if isBoss(game.run.foe)}<p>{t.bossBeaten(euro(rewardFor(game.run.foe)))}</p>{/if}
           <p>{t.matchWon(game.run.stage + 1)}</p>
         {/if}
         <!-- svelte-ignore a11y_autofocus -->

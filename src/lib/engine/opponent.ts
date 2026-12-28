@@ -1,6 +1,6 @@
 import { type Card, DECK, type Face, type Suit, VALUE, beats, sameFace } from './cards.ts'
 import { CONFIG } from './config.ts'
-import { type Player, type Round, canClose, canSwapJack, isStrict, legalCards, marriageValue, other, score } from './round.ts'
+import { type Player, type Round, canClose, canSwapJack, isStrict, legalCards, marriageValue, other, score, targetOf } from './round.ts'
 
 /** Everything a player can see at the table. Never the other hand or the stock. */
 export interface View {
@@ -17,6 +17,7 @@ export interface View {
   otherScore: number
   canClose: boolean
   canSwapJack: boolean
+  target: number
   drunk: boolean
   tipsy: boolean
 }
@@ -39,6 +40,7 @@ export function viewFor(r: Round, p: Player): View {
     otherScore: score(r, other(p)),
     canClose: canClose(r, p),
     canSwapJack: canSwapJack(r, p),
+    target: targetOf(r, p),
     drunk: p === 1 && r.mods.drunk,
     tipsy: p === 1 && r.mods.tipsy,
   }
@@ -71,9 +73,9 @@ export function choose(v: View): Move {
     const trumps = v.hand.filter((c) => isTrump(c) && topOfSuit(c))
     const winners = trumps.length >= trumpsOut ? v.hand.filter(topOfSuit) : trumps
     const expected = winners.reduce((sum, c) => sum + VALUE[c.rank] + 3, v.ownScore)
-    if (winners.length && expected + best >= CONFIG.target) return { type: 'close' }
+    if (winners.length && expected + best >= v.target) return { type: 'close' }
   }
-  const finisher = sure.find((c) => v.ownScore + VALUE[c.rank] + 2 >= CONFIG.target)
+  const finisher = sure.find((c) => v.ownScore + VALUE[c.rank] + 2 >= v.target)
   if (finisher) return play(finisher)
   if (best) return play(lowest(v.hand.filter((c) => v.marriages[c.id] === best), (c) => VALUE[c.rank]))
   if (v.strict && sure.length) return play(lowest(sure, (c) => (isTrump(c) ? 0 : 20) - VALUE[c.rank]))
@@ -86,7 +88,7 @@ function answer(v: View, cost: (c: Card) => number): Card {
   const cheapest = lowest(v.legal, cost)
   if (!winners.length) return cheapest
 
-  const finisher = winners.find((c) => v.ownScore + VALUE[lead.rank] + VALUE[c.rank] >= CONFIG.target)
+  const finisher = winners.find((c) => v.ownScore + VALUE[lead.rank] + VALUE[c.rank] >= v.target)
   if (finisher) return finisher
   const suited = winners.filter((c) => c.suit === lead.suit)
   if (suited.length && lead.suit !== v.trump) return suited.find((c) => c.rank === '10') ?? lowest(suited, cost)

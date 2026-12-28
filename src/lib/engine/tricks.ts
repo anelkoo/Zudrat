@@ -2,10 +2,11 @@ import { DECK, SUITS, type Suit, sameFace } from './cards.ts'
 import { CONFIG } from './config.ts'
 import { has } from './guests.ts'
 import { isLeading, playedCards, stockUsable } from './round.ts'
-import { type Run, raise } from './run.ts'
+import { type Run, raise, ruleOf } from './run.ts'
 
 /** peek: look at the stock. swap: trade a hand card for the open trump. ace: the ace up the sleeve. */
-export type TrickKind = 'peek' | 'swap' | 'ace'
+export const TRICKS = ['peek', 'swap', 'ace'] as const
+export type TrickKind = (typeof TRICKS)[number]
 export type Trick = { type: 'peek' } | { type: 'swap'; card: number } | { type: 'ace'; card: number }
 
 export const attention = (stage: number, base: number) =>
@@ -18,8 +19,9 @@ export const sleeveAce = (run: Run): Suit | null =>
   run.round.aces.find((suit) => !run.round.hands[0].some((c) => sameFace(c, { suit, rank: 'A' }))) ?? null
 
 function foeFactor(run: Run, kind: TrickKind, cardId?: number): number {
-  if (run.foe === 'granny') return CONFIG.foes.granny
-  if (run.foe !== 'dean' || kind === 'peek') return 1
+  const rule = ruleOf(run)
+  if (rule === 'granny') return CONFIG.foes.granny
+  if (rule !== 'dean' || kind === 'peek') return 1
   const taken = kind === 'ace' ? sleeveAce(run) : run.round.trumpCard?.suit
   const given = run.round.hands[0].find((c) => c.id === cardId)?.suit
   return taken === 'heart' || given === 'heart' ? CONFIG.foes.dean : 1
@@ -44,7 +46,7 @@ export const aceAlreadyPlayed = (run: Run, suit: Suit) => playedCards(run.round)
 /** Whether the trick is possible now: only before leading a card. swap and ace need the hand card they are used on. */
 export function canTrick(run: Run, kind: TrickKind, cardId?: number): boolean {
   const r = run.round
-  if (run.over || run.shop || !isLeading(r, 0)) return false
+  if (run.over || run.shop || !isLeading(r, 0) || r.mods.banned === kind) return false
   if (kind === 'peek') return !r.cheated.includes(kind) && !r.closed && r.stock.some((c) => !r.peeked.includes(c.id))
   const card = r.hands[0].find((c) => c.id === cardId)
   if (!card) return false
@@ -72,6 +74,7 @@ export function doTrick(run: Run, trick: Trick) {
   }
   if (!firstIsFree(run)) run.freeTrick = false
   if (has(run, 'poacher')) run.money += CONFIG.guests.poacher.money
+  if (run.foe === 'taxman') run.money -= CONFIG.foes.taxman
   r.mods.cheats++
   run.used[trick.type]++
   r.cheated.push(trick.type)

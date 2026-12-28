@@ -1,6 +1,6 @@
 <script lang="ts">
   import { CONFIG } from '../engine/config.ts'
-  import { isBoss } from '../engine/foes.ts'
+  import { isBoss, isFinalBoss } from '../engine/foes.ts'
   import { DRINKS, GUESTS, type GuestId, canShop, rerollPrice, sellPrice } from '../engine/guests.ts'
   import { type Texts } from '../i18n/de.ts'
   import { euro } from '../i18n/index.ts'
@@ -102,7 +102,7 @@
     {#if !shop.free}
       <div class="next">
         <span><Opponent mood={0} foe={run.foe} /></span>
-        <p>{t.shop.nextFoe}{isBoss(run.foe) ? ` (${t.boss})` : ''}: <strong>{t.foes[run.foe].name}</strong><br />{t.foes[run.foe].text}</p>
+        <p>{t.shop.nextFoe}{isBoss(run.foe) ? ` (${isFinalBoss(run.foe) ? t.finalBoss : t.boss})` : ''}: <strong>{t.foes[run.foe].name}</strong><br />{t.foes[run.foe].text}</p>
       </div>
     {/if}
     <button class={{ primary: !shop.free || run.guests.length > 0 }} onclick={() => game.act({ type: 'next' })}>

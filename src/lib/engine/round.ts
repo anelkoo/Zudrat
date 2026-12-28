@@ -1,6 +1,7 @@
 import { type Card, DECK, type Rank, SUITS, type Suit, VALUE, beats, sameFace, strictChoices } from './cards.ts'
 import { CONFIG } from './config.ts'
-import { type HouseRule } from './foes.ts'
+import { type FoeId, type HouseRule } from './foes.ts'
+import { type GuestId } from './guests.ts'
 import { type Rng, shuffle } from './rng.ts'
 import { type TrickKind } from './tricks.ts'
 
@@ -41,6 +42,18 @@ export interface Mods {
   /** Extra points once the opponent has a trick. */
   foeHead: number
   house: HouseRule | null
+  /** Points the human needs. */
+  target: number
+  /** Cards of this suit count nothing for the human. */
+  deadSuit: Suit | null
+  /** Ids of cards the human holds without seeing them. */
+  hidden: number[]
+  /** This guest has no effect. */
+  away: GuestId | null
+  /** This trick is not possible. */
+  banned: TrickKind | null
+  /** Whose rule Krampus uses. */
+  curse: FoeId | null
 }
 export const plainMods = (): Mods => ({
   ranks: {},
@@ -54,6 +67,12 @@ export const plainMods = (): Mods => ({
   tipsy: false,
   foeHead: 0,
   house: null,
+  target: CONFIG.target,
+  deadSuit: null,
+  hidden: [],
+  away: null,
+  banned: null,
+  curse: null,
 })
 export interface Round {
   hands: [Card[], Card[]]
@@ -118,9 +137,12 @@ export function score(r: Round, p: Player): number {
   const own = r.tricks.filter((t) => t.winner === p)
   if (!own.length) return 0
   const extra = (rank: Rank) => (p === 0 ? (r.mods.ranks[rank] ?? 0) : 0)
-  const cards = own.flatMap((t) => t.cards).reduce((sum, c) => sum + VALUE[c.rank] + extra(c.rank), 0)
+  const dead = (c: Card) => p === 0 && c.suit === r.mods.deadSuit
+  const cards = own.flatMap((t) => t.cards).reduce((sum, c) => sum + (dead(c) ? 0 : VALUE[c.rank] + extra(c.rank)), 0)
   return (p === 0 ? r.mods.head : r.mods.foeHead) + cards + r.marriages.filter((m) => m.player === p).reduce((sum, m) => sum + m.points, 0)
 }
+
+export const targetOf = (r: Round, p: Player) => (p === 0 ? r.mods.target : CONFIG.target)
 
 export const stockSize = (r: Round) => r.stock.length + (r.trumpCard ? 1 : 0)
 export const isStrict = (r: Round) => r.closed !== null || stockSize(r) === 0
@@ -133,9 +155,11 @@ export function legalCards(r: Round, p: Player): Card[] {
   return r.lead && isStrict(r) ? strictChoices(r.hands[p], r.lead, r.trump) : r.hands[p]
 }
 
-export const canClose = (r: Round, p: Player) => stockUsable(r, p) && r.mods.house !== 'noClose'
+const forbids = (r: Round, p: Player, rule: HouseRule) => p === 0 && r.mods.house === rule
 
-export const canSwapJack = (r: Round, p: Player) => stockUsable(r, p) && r.mods.house !== 'noTrump' && jackOf(r, p) !== undefined
+export const canClose = (r: Round, p: Player) => stockUsable(r, p) && !forbids(r, p, 'noClose')
+
+export const canSwapJack = (r: Round, p: Player) => stockUsable(r, p) && !forbids(r, p, 'noTrump') && jackOf(r, p) !== undefined
 const jackOf = (r: Round, p: Player) => r.hands[p].find((c) => sameFace(c, { suit: r.trump, rank: 'J' }))
 
 const pointsAgainst = (otherScore: number, otherTricks: number) => (otherScore >= CONFIG.schneider ? 1 : otherTricks ? 2 : 3)
@@ -149,7 +173,7 @@ export function closePreview(r: Round, p: Player) {
 
 /** Points for leading this card together with its partner, or 0. */
 export function marriageValue(r: Round, p: Player, card: Card): number {
-  if (!isLeading(r, p) || r.mods.house === 'noMarriage' || (card.rank !== 'K' && card.rank !== 'Q')) return 0
+  if (!isLeading(r, p) || forbids(r, p, 'noMarriage') || (card.rank !== 'K' && card.rank !== 'Q')) return 0
   const partner = { suit: card.suit, rank: card.rank === 'K' ? 'Q' : 'K' } as const
   if (!r.hands[p].some((c) => sameFace(c, partner))) return 0
   return (card.suit === r.trump ? 40 : 20) * (p === 0 ? r.mods.marriage : 1)
@@ -179,7 +203,7 @@ export function play(r: Round, p: Player, cardId: number) {
     if (marriage) r.marriages.push({ player: p, suit: card.suit, points: marriage })
     r.lead = card
     r.turn = other(p)
-    if (marriage && score(r, p) >= CONFIG.target) finish(r, p, 'target')
+    if (marriage && score(r, p) >= targetOf(r, p)) finish(r, p, 'target')
     return
   }
 
@@ -188,7 +212,7 @@ export function play(r: Round, p: Player, cardId: number) {
   r.tricks.push({ leader, winner, cards: [r.lead, card] })
   r.lead = null
   r.turn = winner
-  if (score(r, winner) >= CONFIG.target) return finish(r, winner, 'target')
+  if (score(r, winner) >= targetOf(r, winner)) return finish(r, winner, 'target')
   if (!r.closed) draw(r, winner)
   if (!r.hands[0].length) {
     if (r.closed) finish(r, other(r.closed.by), 'closeFailed')

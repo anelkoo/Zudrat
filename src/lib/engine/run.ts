@@ -1,10 +1,10 @@
-import { sameFace } from './cards.ts'
+import { SUITS, VALUE, sameFace } from './cards.ts'
 import { CONFIG } from './config.ts'
-import { type FoeId, HOUSE_RULES, isBoss, nextFoe } from './foes.ts'
+import { CURSES, type FoeId, HOUSE_RULES, nextFoe, rewardFor } from './foes.ts'
 import { type DrinkAction, type DrinkId, type GuestId, type Shop, type ShopAction, doDrink, doShop, has, openShop } from './guests.ts'
-import { type Rng, next, pick } from './rng.ts'
+import { type Rng, next, pick, shuffle } from './rng.ts'
 import { type Player, type Round, close, deal, other, plainMods, play, playedCards, swapJack } from './round.ts'
-import { type Trick, type TrickKind, doTrick, doubleAceCost } from './tricks.ts'
+import { TRICKS, type Trick, type TrickKind, doTrick, doubleAceCost } from './tricks.ts'
 
 export type Action =
   | { type: 'play'; card: number }
@@ -15,6 +15,9 @@ export type Action =
   | Trick
   | DrinkAction
   | ShopAction
+
+/** What the last bit of suspicion came from. */
+export type Cause = TrickKind | 'doubleAce' | 'gossip'
 
 export interface Run {
   rng: Rng
@@ -41,7 +44,7 @@ export interface Run {
   freeTrick: boolean
   /** Open before the first round and after every won match. */
   shop: Shop | null
-  over: { reason: 'lost' } | { reason: 'caught'; by: TrickKind | 'doubleAce' } | null
+  over: { reason: 'lost' } | { reason: 'caught'; by: Cause } | null
 }
 
 /** Without any guests, for the tutorial and tests. */
@@ -87,6 +90,9 @@ export function payout(run: Run, won: boolean, points: number, closer: Player | 
 export const matchWinner = (run: Run): Player | null =>
   run.match[0] >= CONFIG.matchPoints ? 0 : run.match[1] >= CONFIG.matchPoints ? 1 : null
 
+/** Whose rule counts in this round. */
+export const ruleOf = (run: Run): FoeId => run.round.mods.curse ?? run.foe
+
 /** The only way to change a run. Returns a new state and throws on illegal actions. */
 export function step(prev: Run, action: Action): Run {
   if (prev.over) throw new Error('run is over')
@@ -123,8 +129,9 @@ function playCard(run: Run, p: Player, id: number) {
   play(r, p, id)
   if (double) raise(run, doubleAceCost(run), 'doubleAce')
   if (r.tricks.length > before) {
-    if (run.honest && !double && run.foe !== 'gendarme') calm(run, has(run, 'priest') ? CONFIG.guests.priest : CONFIG.honestTrick)
+    if (run.honest && !double && ruleOf(run) !== 'gendarme') calm(run, has(run, 'priest') ? CONFIG.guests.priest : CONFIG.honestTrick)
     if (r.tricks.at(-1)!.winner === 0 && has(run, 'apprentice')) run.money += CONFIG.guests.apprentice
+    if (r.tricks.at(-1)!.winner === 1 && ruleOf(run) === 'gossip' && !run.over) raise(run, CONFIG.foes.gossip, 'gossip')
     run.honest = true
   }
 }
@@ -132,7 +139,7 @@ function playCard(run: Run, p: Player, id: number) {
 const calm = (run: Run, by: number) => (run.suspicion = Math.max(0, run.suspicion - by))
 
 /** Being caught wins over everything else, even over a round that was just won. */
-export function raise(run: Run, by: number, cause: TrickKind | 'doubleAce') {
+export function raise(run: Run, by: number, cause: Cause) {
   run.suspicion = Math.min(CONFIG.caughtAt, run.suspicion + by)
   if (run.suspicion < CONFIG.caughtAt) return
   if (has(run, 'lawyer')) {
@@ -154,11 +161,15 @@ function settle(run: Run) {
   if (matchWinner(run) === 0) calm(run, has(run, 'landlady') ? CONFIG.guests.landlady : CONFIG.matchWon)
 }
 
+/** A new one every round. */
+const another = <T>(rng: Rng, all: readonly T[], last: T | null): T => pick(rng, all.filter((x) => x !== last))
+
 function goOn(run: Run) {
   if (!run.shop) {
     if (!run.round.result) throw new Error('round is still running')
     if (matchWinner(run) === 0) {
-      if (isBoss(run.foe)) run.money += CONFIG.bossReward
+      run.money += rewardFor(run.foe)
+      run.round.mods.away = null
       run.stage++
       run.foe = nextFoe(run.rng, run.stage, run.met)
       run.met.push(run.foe)
@@ -171,17 +182,34 @@ function goOn(run: Run) {
   }
   run.shop = null
   run.forehand = other(run.forehand)
-  const lastRule = run.round.mods.house
-  run.round = deal(run.rng, run.forehand, has(run, 'pickpocket') ? CONFIG.guests.aces : 1)
+  const last = run.round.mods
+  const curse = run.foe === 'krampus' ? another(run.rng, CURSES, last.curse) : null
+  const rule = curse ?? run.foe
+  const away = rule === 'mayor' && run.guests.length ? pick(run.rng, run.guests) : null
+  const works = (guest: GuestId) => run.guests.includes(guest) && guest !== away
+  const aces = works('pickpocket') ? CONFIG.guests.aces : 1
+  run.round = deal(run.rng, run.forehand, aces)
   const { loafer, tither, earlybird, crowd, couple } = CONFIG.guests
+  const { krampus, legend, notary, undertaker } = CONFIG.foes
   run.round.mods = {
     ...plainMods(),
-    ranks: { ...(has(run, 'loafer') && { J: loafer }), ...(has(run, 'tither') && { '10': tither }) },
-    head: (has(run, 'earlybird') ? earlybird : 0) + (has(run, 'crowd') ? crowd * run.guests.length : 0),
-    marriage: has(run, 'couple') ? couple : 1,
-    tipsy: run.foe === 'drunk',
-    foeHead: run.foe === 'legend' ? CONFIG.foes.legend : 0,
-    house: run.foe === 'host' ? pick(run.rng, HOUSE_RULES.filter((rule) => rule !== lastRule)) : null,
+    ranks: {
+      ...(works('loafer') && { J: loafer }),
+      ...(works('tither') && { '10': tither }),
+      // the tithe is gone too
+      ...(rule === 'customs' && { '10': -VALUE['10'] }),
+    },
+    head: (works('earlybird') ? earlybird : 0) + (works('crowd') ? crowd * (run.guests.length - (away ? 1 : 0)) : 0),
+    marriage: works('couple') ? couple : 1,
+    tipsy: rule === 'drunk',
+    foeHead: run.foe === 'legend' ? legend : run.foe === 'krampus' ? krampus : 0,
+    house: rule === 'host' ? another(run.rng, HOUSE_RULES, last.house) : null,
+    target: rule === 'notary' ? notary : CONFIG.target,
+    deadSuit: rule === 'forester' ? another(run.rng, SUITS, last.deadSuit) : null,
+    hidden: rule === 'undertaker' ? shuffle(run.rng, run.round.hands[0]).slice(0, undertaker).map((c) => c.id) : [],
+    away,
+    banned: rule === 'detective' ? another(run.rng, TRICKS, last.banned) : null,
+    curse,
   }
   if (has(run, 'seer')) run.round.peeked = [run.round.stock[0].id]
   run.honest = true

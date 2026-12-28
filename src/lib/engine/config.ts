@@ -18,8 +18,13 @@ export const CONFIG = {
 
   /** Every third stage is against a boss. */
   bossEvery: 3,
+  /** From this stage on the harder bosses come too. */
+  lateBossesFrom: 6,
+  /** Every ninth stage is against one of the final bosses. */
+  finalEvery: 9,
   /** Money for beating a boss. */
   bossReward: 25,
+  finalReward: 50,
   foes: {
     /** Tricks cost this many times the suspicion. */
     granny: 1.5,
@@ -28,6 +33,16 @@ export const CONFIG = {
     farmer: { stake: 2, matchPoints: 1 },
     /** Starting points in every round. */
     legend: 10,
+    /** The same for Krampus, on top of the borrowed rule. */
+    krampus: 7,
+    /** Suspicion for every trick at the table the human loses. */
+    gossip: 5,
+    /** Money for every cheat. */
+    taxman: 15,
+    /** How many cards of the first hand stay face down. */
+    undertaker: 2,
+    /** What the human needs instead of 66. */
+    notary: 75,
   },
 
   maxGuests: 10,

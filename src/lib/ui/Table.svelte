@@ -15,6 +15,7 @@
   import Glass from './Glass.svelte'
   import Guest from './Guest.svelte'
   import Opponent from './Opponent.svelte'
+  import { ruleText } from './rule.ts'
   import SuitIcon from './SuitIcon.svelte'
 
   interface Props {
@@ -49,7 +50,8 @@
   let ace = $derived(sleeveAce(run))
   // shown even while the real one in the hand blocks it
   let inSleeve = $derived(ace ?? round.aces[0])
-  let rule = $derived(round.mods.house ? t.house[round.mods.house] : run.foe === 'sepp' ? '' : t.foes[run.foe].text)
+  let rule = $derived(ruleText(run, t))
+  const isHidden = (card: Card) => round.mods.hidden.includes(card.id)
   let preview = $derived(closePreview(round, 0))
 
   let root: HTMLElement
@@ -90,6 +92,7 @@
     if (!game.myTurn) return round.result || run.over || game.shown ? '' : t.hintWait
     if (!selected) return round.lead ? t.hintAnswer : run.freeTrick ? t.freeTrickReady : t.hintPick
     const card = selected
+    if (isHidden(card)) return t.hintPlay
     if (card.rank === 'A' && playedCards(round).some((c) => sameFace(c, card))) return t.hintDouble
     const points = marriageValue(round, 0, card)
     return points ? t.hintMarriage(points) : t.hintPlay
@@ -154,7 +157,7 @@
     </dl>
     {#if run.guests.length}
       <button class="heads" onclick={() => (showGuests = true)} aria-label={t.shop.table(run.guests.length, CONFIG.maxGuests)}>
-        {#each run.guests as guest (guest)}<span><Guest {guest} /></span>{/each}
+        {#each run.guests as guest (guest)}<span class={{ away: guest === round.mods.away }}><Guest {guest} /></span>{/each}
       </button>
     {/if}
     <button class="menu" onclick={onMenu} aria-label={t.menu}>
@@ -247,9 +250,10 @@
           in:fly={{ x: 80, y: -220, duration: ms }}
           aria-pressed={selected === card}
           aria-disabled={!game.legal.includes(card)}
+          aria-label={isHidden(card) ? t.hiddenCard : undefined}
           onclick={() => tapCard(card)}
         >
-          <CardView {card} {t} />
+          <CardView card={isHidden(card) ? null : card} {t} />
         </button>
       {/each}
     </div>
@@ -320,6 +324,10 @@
     flex: 0 1 30px;
     min-width: 0;
     height: 30px;
+  }
+  .away {
+    opacity: 0.35;
+    filter: grayscale(1);
   }
   .heads span:last-child {
     flex: none;

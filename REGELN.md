@@ -33,7 +33,7 @@ Alle Tricks gehen nur, wenn du ausspielst, und jeder einmal pro Runde. Mehrere i
 
 ## Gegner
 
-In Stage 1 sitzt der Sepp. Jede 3. Stage ist ein Boss, dazwischen kommen die anderen. Keiner wiederholt sich, bevor alle seiner Art da waren. Ein besiegter Boss bringt 25 € extra. Wer als Nächstes kommt, steht im Wirtshaus.
+In Stage 1 sitzt der Sepp. Jede 3. Stage ist ein Boss, jede 9. ein Endboss, dazwischen kommen die anderen. Keiner wiederholt sich, bevor alle dran waren, die in dieser Stage kommen können. Ein besiegter Boss bringt 25 € extra, ein Endboss 50 €. Wer als Nächstes kommt, steht im Wirtshaus.
 
 | Gegner | Regel | Siege im Test |
 |---|---|---|
@@ -42,11 +42,27 @@ In Stage 1 sitzt der Sepp. Jede 3. Stage ist ein Boss, dazwischen kommen die and
 | Die Oma | Tricks kosten 50 % mehr Verdacht | 59 % |
 | Der Dechant | Tricks, bei denen eine Herzkarte getauscht wird, kosten doppelt | 57 % |
 | Der Gendarm | Ehrliche Stiche senken den Verdacht nicht, auch nicht mit dem Pfarrer | 60 % |
-| **Boss:** Der Wirt | Jede Runde eine andere Hausregel für beide: nicht zudrehen, keine Ansagen oder die Trumpfkarte bleibt liegen | 63 % |
-| **Boss:** Der Großbauer | Doppelter Einsatz, startet mit 1 Siegpunkt | 46 % |
-| **Boss:** Die Stammtisch-Legende | 10 Punkte extra pro Runde ab dem ersten Stich | 45 % |
 
-Die Siege stammen aus je 1500 simulierten Matches ohne Gäste, der Sepp in Stage 1, alle anderen in Stage 3, mit Trumpfwechsel als einzigem Trick. Der Dechant heißt nicht Pfarrer, weil der schon Stammgast ist.
+### Bosse
+
+Ihre Regeln treffen nur dich.
+
+| Boss | Ab Stage | Regel | Siege im Test |
+|---|---|---|---|
+| Der Wirt | 3 | Jede Runde eine andere Hausregel: nicht zudrehen, keine Ansagen oder die Trumpfkarte bleibt liegen | 50 % |
+| Der Detektiv | 3 | Sperrt jede Runde einen anderen Trick | 58 % |
+| Die Tratschn | 3 | Jeder verlorene Stich bringt 5 Verdacht | 52 % |
+| Der Steuerprüfer | 3 | Jeder Trick kostet 15 €, auch auf Schulden | 61 % |
+| Der Bestatter | 3 | 2 Karten der Starthand bleiben verdeckt, bis sie gespielt oder getauscht sind | – |
+| Der Förster | 3 | Jede Runde zählt eine andere Farbe nichts | 47 % |
+| Der Großbauer | 6 | Doppelter Einsatz, startet mit 1 Siegpunkt | 46 % |
+| Der Zöllner | 6 | Zehner zählen nichts, auch nicht mit dem Zehentbauer | 41 % |
+| Der Bürgermeister | 6 | Jede Runde ist ein zufälliger Gast ohne Wirkung | 75 %, sonst 82 % |
+| Der Notar | 6 | Du brauchst 75 Punkte statt 66 | 52 % |
+| **Endboss:** Die Stammtisch-Legende | 9 | 10 Punkte extra pro Runde ab dem ersten Stich | 45 % |
+| **Endboss:** Der Krampus | 9 | Jede Runde die Regel eines anderen Gegners, dazu 7 Punkte extra | 45 % |
+
+Die Siege stammen aus je 1500 simulierten Matches, der Sepp in Stage 1, alle anderen in Stage 3, mit Trumpfwechsel als einzigem Trick und ohne Gäste. Nur beim Bürgermeister saßen 3 Gäste am Tisch. Beim Bestatter fehlt ein Wert, weil der Testspieler die verdeckten Karten kennt. Der Dechant heißt nicht Pfarrer, weil der schon Stammgast ist.
 
 ## Wirtshaus
 
@@ -105,8 +121,8 @@ Simulierte Runs mit einem einfachen Spieler, der wie der Gegner zieht (`src/lib/
 | Ehrlich, ohne Gäste | 2,0 |
 | Mäßig schummeln (Verdacht unter 50), ohne Gäste | 2,4 |
 | Immer schummeln, ohne Gäste | 1,3 |
-| Mäßig schummeln und Gäste kaufen | 3,5 |
-| Mäßig schummeln mit vollem Tisch ab Stage 1 | 9,8 |
+| Mäßig schummeln und Gäste kaufen | 3,6 |
+| Mäßig schummeln mit vollem Tisch ab Stage 1 | 10 |
 
 Nach dem ersten Match hat dieser Spieler meist 30 bis 60 €. Er nutzt die Gäste nicht gezielt, ein Mensch sollte weiter kommen. Nachrechnen mit `npx vitest run --disable-console-intercept simulation`.
 

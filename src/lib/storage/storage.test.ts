@@ -61,7 +61,7 @@ test.each([1, 2])('a version %i save goes on against Sepp', async (version) => {
   while (!run.round.result) run = advance(run)
   const { foe, met, guests, drinks, freeTrick, shop, ...first } = structuredClone(run) as any
   const { mods, aces, cheated, ...round } = first.round
-  const { tipsy, foeHead, house, ...oldMods } = mods
+  const { tipsy, foeHead, house, target, deadSuit, hidden, away, banned, curse, ...oldMods } = mods
   const old =
     version === 1
       ? { ...first, turnTricks: [], round: { ...round, sleeve: null, result: { ...round.result, money: undefined } } }
@@ -70,6 +70,15 @@ test.each([1, 2])('a version %i save goes on against Sepp', async (version) => {
   const slots = memory()
   slots.data.set('run-a', { version, seq: 7, data, sum: checksum(`${version}|7|${data}`) })
   run.round.aces = ['heart']
+  expect(await new Saver(slots).load()).toEqual({ run, broken: false })
+})
+
+test('a version 3 save gets the rules it did not know yet', async () => {
+  const run = newRun(3)
+  const { target, deadSuit, hidden, away, banned, curse, ...mods } = run.round.mods
+  const data = JSON.stringify({ ...run, round: { ...run.round, mods } })
+  const slots = memory()
+  slots.data.set('run-a', { version: 3, seq: 1, data, sum: checksum(`3|1|${data}`) })
   expect(await new Saver(slots).load()).toEqual({ run, broken: false })
 })
 
