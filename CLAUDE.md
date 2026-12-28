@@ -104,7 +104,7 @@ Schummeln geht nur, wenn man selbst ausspielt, und vor der gespielten Karte. Jed
 
 - Eine gewonnene Runde bringt `Siegpunkte × Einsatz`, eine verlorene kostet denselben Betrag.
 - Hat jemand zugedreht, wird der Betrag verdoppelt, in beide Richtungen.
-- Im Prototyp ist Geld nur eine Punkteanzeige.
+- Mit Geld kaufst du im Wirtshaus Stammgäste und Stamperl (siehe REGELN.md). Es entscheidet auch bei Gleichstand über den Rekord.
 
 ## Gegner im Prototyp
 
@@ -155,7 +155,7 @@ Besonders testen: Farb- und Stichzwang, Ansage ohne Stich, Wertung nach gescheit
 ### Bewusst nicht wie Balatro
 
 - Kein Chips-mal-Multiplikator
-- Keine Joker-Reihe und kein Shop nach jeder Runde
+- Das Wirtshaus öffnet nur nach einem gewonnenen Match, nicht nach jeder Runde. Statt Jokern sitzen Stammgäste am Tisch, sie gelten nur für den laufenden Run.
 - Kein CRT-Look, kein wirbelnder Hintergrund
 
 ## Später, nicht im Prototyp bauen
