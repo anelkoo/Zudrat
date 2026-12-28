@@ -233,13 +233,16 @@ const drawing = async (name) => {
 }
 const { FOE_IDS } = await load('/src/lib/engine/foes.ts')
 const { GUEST_IDS, DRINK_IDS } = await load('/src/lib/engine/guests.ts')
+const { MOODS } = await load('/src/lib/ui/kiebitz.ts')
 const court = await drawing('Court')
+const kiebitz = await drawing('Kiebitz')
 const save = (name, img) => writeFileSync(new URL(`../src/assets/${name}.png`, import.meta.url), png(img))
 
 save('foes', sheet(FOE_IDS.map((foe) => [0, 0, 0.3, 0.75].map((anger) => flush(portrait(foe), anger)))))
 save('guests', sheet(GUEST_IDS.map((guest) => [onWall(portrait(guest), WALLS[guest])])))
 save('drinks', sheet(DRINK_IDS.map((drink) => [cut(...painted.get(drink), GLASS)])))
 save('court', sheet(['K', 'Q', 'J'].map((rank) => [true, false].map((red) => outline(shade(pixelate(court({ rank, red }), 24)))))))
+save('kiebitz', sheet(MOODS.map((mood) => [outline(shade(pixelate(kiebitz({ mood }), PORTRAIT)))])))
 save('wood', wood())
 save('cloth', cloth())
 save('back', cardBack())

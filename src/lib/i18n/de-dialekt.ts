@@ -14,4 +14,8 @@ export const dialect: Texts['quotes'] = {
   loses: ['Glick ghobt.', 'Des gibt’s jo ned.'],
   drunk: ['Hicks! Prost, Spezi!'],
   caught: ['Ausse mit dir!'],
+  hello: ['Hock di her, i schau da beim Spün zua.', 'Psst! Heit passt kana auf. Glaub i.', 'I sog nix. I schau nur. Meistens.'],
+  tipCaught: ['I hob nix gsehn. Die aundan scho.', 'I kenn di ned. Nie gsehn.', 'Nächstes Moi hörst früher auf, gö?'],
+  tipLost: ['Valorn is valorn. No a Rundn?', 'I hätt jo aundas gspüt.', 'Kopf hoch. Koatn san geduldig.'],
+  tipRecord: ['Neicher Rekord! Des host ois vo mir.', 'So weit bist no nia kumma!'],
 }

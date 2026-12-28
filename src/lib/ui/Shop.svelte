@@ -1,19 +1,30 @@
 <script lang="ts">
   import { CONFIG } from '../engine/config.ts'
   import { isBoss, isFinalBoss } from '../engine/foes.ts'
-  import { DRINKS, GUESTS, type GuestId, canShop, rerollPrice, sellPrice } from '../engine/guests.ts'
+  import { DRINKS, GUESTS, type GuestId, type ShopAction, canShop, rerollPrice, sellPrice, shopBlock } from '../engine/guests.ts'
   import { type Texts } from '../i18n/de.ts'
   import { euro } from '../i18n/index.ts'
   import { type Game } from './game.svelte.ts'
   import Glass from './Glass.svelte'
   import Guest from './Guest.svelte'
+  import Kiebitz from './Kiebitz.svelte'
   import Opponent from './Opponent.svelte'
+  import Toast from './Toast.svelte'
 
   let { game, t, onMenu }: { game: Game; t: Texts; onMenu: () => void } = $props()
 
   let run = $derived(game.run)
   let shop = $derived(run.shop!)
   let selected: GuestId | null = $state(null)
+
+  let toast: Toast
+
+  function pay(action: ShopAction, price: number) {
+    const block = shopBlock(run, action)
+    if (!block) game.act(action)
+    else if (block === 'noMoney') toast.show(t.blocked.noMoney(euro(price - run.money)))
+    else if (block !== 'gone') toast.show(t.blocked[block])
+  }
 
   function sell(guest: GuestId) {
     selected = null
@@ -31,17 +42,18 @@
   </header>
 
   <div class="scroll">
-    {#if shop.free}<p>{t.shop.freeText}</p>{:else}<h2>{t.shop.guests}</h2>{/if}
+    <Kiebitz mood={shop.free ? 'happy' : 'sly'}>{shop.free ? t.shop.freeText : t.tips[run.foe]}</Kiebitz>
+    {#if !shop.free}<h2>{t.shop.guests}</h2>{/if}
     <ul>
       {#each shop.guests as guest (guest)}
         <li>
           <span class="face"><Guest {guest} /></span>
           <div><h3>{t.guests[guest].name}</h3><p>{t.guests[guest].text}</p></div>
           <button
-            class="primary"
+            class={['primary', { blocked: !canShop(run, { type: 'buyGuest', guest }) }]}
             aria-label="{t.guests[guest].name}: {shop.free ? t.shop.pick : euro(GUESTS[guest])}"
-            disabled={!canShop(run, { type: 'buyGuest', guest })}
-            onclick={() => game.act({ type: 'buyGuest', guest })}>{shop.free ? t.shop.pick : euro(GUESTS[guest])}</button
+            aria-disabled={!canShop(run, { type: 'buyGuest', guest })}
+            onclick={() => pay({ type: 'buyGuest', guest }, GUESTS[guest])}>{shop.free ? t.shop.pick : euro(GUESTS[guest])}</button
           >
         </li>
       {:else}
@@ -58,17 +70,21 @@
             <span class="face glass"><Glass {drink} /></span>
             <div><h3>{t.drinks[drink].name}</h3><p>{t.drinks[drink].text}</p></div>
             <button
-              class="primary"
+              class={['primary', { blocked: !canShop(run, { type: 'buyDrink', drink }) }]}
               aria-label="{t.drinks[drink].name}: {euro(DRINKS[drink])}"
-              disabled={!canShop(run, { type: 'buyDrink', drink })}
-              onclick={() => game.act({ type: 'buyDrink', drink })}>{euro(DRINKS[drink])}</button
+              aria-disabled={!canShop(run, { type: 'buyDrink', drink })}
+              onclick={() => pay({ type: 'buyDrink', drink }, DRINKS[drink])}>{euro(DRINKS[drink])}</button
             >
           </li>
         {:else}
           <li class="none">{t.shop.soldOut}</li>
         {/each}
       </ul>
-      <button class="reroll" disabled={!canShop(run, { type: 'reroll' })} onclick={() => game.act({ type: 'reroll' })}>
+      <button
+        class={['reroll', { blocked: !canShop(run, { type: 'reroll' }) }]}
+        aria-disabled={!canShop(run, { type: 'reroll' })}
+        onclick={() => pay({ type: 'reroll' }, rerollPrice(shop))}
+      >
         {t.shop.reroll(euro(rerollPrice(shop)))}
       </button>
     {/if}
@@ -99,6 +115,7 @@
   </div>
 
   <footer>
+    <Toast bind:this={toast} />
     {#if !shop.free}
       <div class="next">
         <span><Opponent mood={0} foe={run.foe} /></span>
@@ -249,6 +266,7 @@
     background: #0004;
   }
   footer {
+    position: relative;
     padding: 8px 16px max(12px, env(safe-area-inset-bottom));
     background: #0005;
   }

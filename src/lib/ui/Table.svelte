@@ -4,10 +4,10 @@
   import { fly } from 'svelte/transition'
   import { type Card, sameFace } from '../engine/cards.ts'
   import { CONFIG } from '../engine/config.ts'
-  import { canClose, canSwapJack, closePreview, marriageValue, playedCards, score, stockSize } from '../engine/round.ts'
+  import { canClose, canSwapJack, cardBlock, closePreview, marriageValue, playedCards, score, stockSize } from '../engine/round.ts'
   import { type Action, payout } from '../engine/run.ts'
   import { type DrinkId, canDrink, drinkNeedsCard } from '../engine/guests.ts'
-  import { type TrickKind, aceAlreadyPlayed, canTrick, sleeveAce, doubleAceCost, trickCost, wouldCatch } from '../engine/tricks.ts'
+  import { type TrickKind, aceAlreadyPlayed, canTrick, sleeveAce, doubleAceCost, trickBlock, trickCost, wouldCatch } from '../engine/tricks.ts'
   import { type Texts } from '../i18n/de.ts'
   import { euro } from '../i18n/index.ts'
   import CardView from './CardView.svelte'
@@ -17,6 +17,7 @@
   import Opponent from './Opponent.svelte'
   import { ruleText } from './rule.ts'
   import SuitIcon from './SuitIcon.svelte'
+  import Toast from './Toast.svelte'
 
   interface Props {
     game: Game
@@ -55,6 +56,7 @@
   let preview = $derived(closePreview(round, 0))
 
   let root: HTMLElement
+  let toast: Toast
   let banner = $state(false)
   let ms = $derived(prefersReducedMotion.current ? 0 : 220)
   // a finished trick slides over to whoever won it
@@ -99,19 +101,24 @@
   })
 
   function act(action: Action) {
-    if (!allow(action)) return
+    if (!allow(action)) return toast.show(t.blocked.lesson)
     asking = null
     game.act(action)
     onActed?.()
   }
 
   function tapCard(card: Card) {
-    if (!game.legal.includes(card) && !canUse(card)) return
+    const block = game.myTurn ? cardBlock(round, card.id) : null
+    if (!game.legal.includes(card) && !canUse(card)) {
+      if (block) toast.show(t.blocked[block])
+      return
+    }
     if (selectedId !== card.id) {
       selectedId = card.id
       // a drink that needs a card stays chosen while the card is picked
       if (!askedDrink || !drinkNeedsCard(askedDrink)) asking = null
     } else if (game.legal.includes(card)) act({ type: 'play', card: card.id })
+    else if (block) toast.show(t.blocked[block])
   }
   // a card that may not be played can still be used for a trick
   const canUse = (card: Card) =>
@@ -125,9 +132,10 @@
   const trickPossible = (kind: TrickKind) => game.myTurn && (kind === 'peek' ? trickReady(kind) : hand.some((c) => canTrick(run, kind, c.id)))
 
   function tapTrick(kind: TrickKind) {
-    if (!trickReady(kind)) return
+    const block = game.myTurn ? trickBlock(run, kind, selected?.id) : 'wait'
+    if (block) return toast.show(t.blocked[block])
     const action: Action = kind === 'peek' ? { type: kind } : { type: kind, card: selected!.id }
-    if (!allow(action)) return
+    if (!allow(action)) return toast.show(t.blocked.lesson)
     const risky = wouldCatch(run, kind, selected?.id) || (kind === 'ace' && aceAlreadyPlayed(run, ace!))
     if (risky && asking !== kind) asking = kind
     else {
@@ -137,12 +145,16 @@
   }
 
   function tapDrink(drink: DrinkId) {
-    if (asking !== drink || !game.myTurn) return void (asking = drink)
-    if (canDrink(run, drink, selected?.id)) act({ type: 'drink', drink, card: selected?.id })
+    if (asking !== drink) return void (asking = drink)
+    if (!game.myTurn) return toast.show(t.blocked.wait)
+    if (canDrink(run, drink, selected?.id)) return act({ type: 'drink', drink, card: selected?.id })
+    // only these two can be impossible on the own turn
+    if (drink === 'obstler') toast.show(t.blocked.alreadyFree)
+    else toast.show(round.closed || !round.stock.length ? t.blocked.closed : t.blocked.needsCard)
   }
 
   function tapClose() {
-    if (!allow({ type: 'close' })) return
+    if (!allow({ type: 'close' })) return toast.show(t.blocked.lesson)
     if (asking === 'close') act({ type: 'close' })
     else asking = 'close'
   }
@@ -204,6 +216,7 @@
   {#if banner}<p class="banner" aria-hidden="true">{t.closeBanner}</p>{/if}
 
   <section class="cheating">
+    <Toast bind:this={toast} />
     <div class="meter" role="meter" aria-label={t.suspicion} aria-valuemin="0" aria-valuemax="100" aria-valuenow={run.suspicion}>
       <span>{t.suspicion}</span>
       <div class="bar"><i class={{ hot: run.suspicion >= 70 }} style:transform="scaleX({run.suspicion / 100})"></i></div>
@@ -221,9 +234,8 @@
     <div class="tricks">
       {#each KINDS as kind (kind)}
         <button
-          class={['trick', { danger: trickPossible(kind) && wouldCatch(run, kind, selected?.id), armed: asking === kind }]}
-          disabled={!trickReady(kind)}
-          title={trickPossible(kind) && !trickReady(kind) ? t.trickNeedsCard : undefined}
+          class={['trick', { danger: trickPossible(kind) && wouldCatch(run, kind, selected?.id), armed: asking === kind, blocked: !trickReady(kind) }]}
+          aria-disabled={!trickReady(kind)}
           onclick={() => tapTrick(kind)}
         >
           {t.tricks[kind]}<small>{price(kind)}{#if kind === 'ace' && inSleeve}<span class="suit" role="img" aria-label={t.suits[inSleeve]}><SuitIcon suit={inSleeve} /></span>{/if}</small>
@@ -575,6 +587,7 @@
   }
 
   .cheating {
+    position: relative;
     display: grid;
     grid-template-columns: 1fr auto;
     align-items: center;

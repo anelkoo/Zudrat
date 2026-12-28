@@ -42,6 +42,13 @@ Ergänzt die Spielregeln aus der CLAUDE.md. Wo sich beide widersprechen, gilt di
 - Die Punktestände beider Spieler sind sichtbar.
 - Am Desktop ein Fenster im Hochformat, mit Maus bedienbar.
 
+### Der Kiebitz
+
+- Hauptfigur und Gesicht des Spiels: ein Vogel, der beim Kartenspielen zuschaut und dreinredet. Er ist kein Gegner und kein Gast und ändert keine Regel.
+- Er erklärt das Tutorial, begrüßt am Startbildschirm, gibt im Wirtshaus einen Tipp zum nächsten Gegner und kommentiert das Ende eines Runs.
+- Gesperrte Karten und Buttons bleiben antippbar. Der Kiebitz sagt dann in einem Toast, warum es nicht geht. Die Gründe kommen aus der Engine (`trickBlock`, `cardBlock`, `shopBlock`).
+- Erklärungen und Tipps sind immer Hochdeutsch, nur seine Sprüche gibt es im Dialekt.
+
 ### Sprache
 
 - Deutsch und Englisch, voreingestellt nach Gerätesprache.
@@ -50,7 +57,7 @@ Ergänzt die Spielregeln aus der CLAUDE.md. Wo sich beide widersprechen, gilt di
 
 ### Tutorial
 
-- Teil 1 erklärt Schnapsen, Teil 2 das Schummeln. Beide haben feste Karten und sind überspringbar.
+- Der Kiebitz führt durch beide Teile. Teil 1 erklärt Schnapsen, Teil 2 das Schummeln. Beide haben feste Karten und sind überspringbar.
 - Erscheint beim ersten Start, danach jederzeit in den Optionen.
 - Eigener Spielzustand: zählt nicht als Run, ändert weder Spielstand noch Rekord.
 

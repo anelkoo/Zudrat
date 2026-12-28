@@ -76,24 +76,28 @@ function stock(run: Run) {
   shop.drinks = shop.free ? [] : shuffle(run.rng, DRINK_IDS).slice(0, CONFIG.shopDrinks)
 }
 
-export function canShop(run: Run, action: ShopAction): boolean {
+export type ShopBlock = 'gone' | 'tableFull' | 'glassesFull' | 'noMoney'
+
+/** Why this is not possible in the shop now, or null if it is. */
+export function shopBlock(run: Run, action: ShopAction): ShopBlock | null {
   const { shop } = run
-  if (!shop || run.over) return false
+  if (!shop || run.over) return 'gone'
+  const pay = (price: number) => (run.money >= price ? null : 'noMoney')
   switch (action.type) {
     case 'buyGuest':
-      return (
-        shop.guests.includes(action.guest) &&
-        run.guests.length < CONFIG.maxGuests &&
-        (shop.free || run.money >= GUESTS[action.guest])
-      )
+      if (!shop.guests.includes(action.guest)) return 'gone'
+      if (run.guests.length >= CONFIG.maxGuests) return 'tableFull'
+      return shop.free ? null : pay(GUESTS[action.guest])
     case 'sellGuest':
-      return !shop.free && has(run, action.guest)
+      return !shop.free && has(run, action.guest) ? null : 'gone'
     case 'buyDrink':
-      return shop.drinks.includes(action.drink) && run.drinks.length < CONFIG.maxDrinks && run.money >= DRINKS[action.drink]
+      if (!shop.drinks.includes(action.drink)) return 'gone'
+      return run.drinks.length >= CONFIG.maxDrinks ? 'glassesFull' : pay(DRINKS[action.drink])
     case 'reroll':
-      return !shop.free && run.money >= rerollPrice(shop)
+      return shop.free ? 'gone' : pay(rerollPrice(shop))
   }
 }
+export const canShop = (run: Run, action: ShopAction) => shopBlock(run, action) === null
 
 /** Changes the run in place, step() hands it a copy. */
 export function doShop(run: Run, action: ShopAction) {

@@ -4,7 +4,7 @@ import { CONFIG } from './config.ts'
 import { viewFor } from './opponent.ts'
 import { type Round, dealFrom, marriageValue } from './round.ts'
 import { type Run, newRun, step } from './run.ts'
-import { aceAlreadyPlayed, canTrick, sleeveAce, trickCost, wouldCatch } from './tricks.ts'
+import { aceAlreadyPlayed, canTrick, sleeveAce, trickBlock, trickCost, wouldCatch } from './tricks.ts'
 
 const card = (suit: Suit, rank: Rank) => DECK.find((c) => c.suit === suit && c.rank === rank)!
 const [hA, h10, hK, hJ] = (['A', '10', 'K', 'J'] as const).map((r) => card('heart', r))
@@ -182,4 +182,29 @@ test('the opponent sees neither the sleeve nor the id of a false ace', () => {
   const view = viewFor(step(run, { type: 'play', card: 20 }).round, 1)
   expect(view.lead).toEqual({ suit: 'heart', rank: 'A' })
   expect(JSON.stringify(view)).not.toMatch(/sleeve|peeked|aces/)
+})
+
+test('a blocked trick says why', () => {
+  const run = setup()
+  const { round } = run
+  const block = (change: Partial<Round>, kind: 'peek' | 'swap' | 'ace', id?: number) => trickBlock({ ...run, round: { ...round, ...change } }, kind, id)
+
+  expect(block({}, 'peek')).toBeNull()
+  expect(block({ turn: 1 }, 'peek')).toBe('wait')
+  expect(block({ lead: hA }, 'peek')).toBe('answering')
+  expect(block({ mods: { ...round.mods, banned: 'peek' } }, 'peek')).toBe('banned')
+  expect(block({ cheated: ['peek'] }, 'peek')).toBe('used')
+  expect(block({ closed: { by: 0, otherScore: 0, otherTricks: 0 } }, 'peek')).toBe('closed')
+  expect(block({ peeked: round.stock.map((c) => c.id) }, 'peek')).toBe('allSeen')
+
+  expect(block({}, 'swap')).toBe('needsCard')
+  expect(block({ trump: 'diamond' }, 'swap', dQ.id)).toBe('isTrump')
+  expect(block({ stock: round.stock.slice(0, 1) }, 'swap', dQ.id)).toBe('fewCards')
+  expect(block({ mods: { ...round.mods, house: 'noTrump' } }, 'swap', dQ.id)).toBe('houseTrump')
+
+  expect(block({}, 'ace')).toBe('needsCard')
+  expect(block({ aces: [] }, 'ace', dQ.id)).toBe('used')
+  expect(block({ hands: [[hA, dQ], round.hands[1]] }, 'ace', dQ.id)).toBe('realAce')
+  // the ace also works with a closed stock
+  expect(block({ closed: { by: 0, otherScore: 0, otherTricks: 0 } }, 'ace', dQ.id)).toBeNull()
 })

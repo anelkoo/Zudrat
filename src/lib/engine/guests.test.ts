@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { DECK, type Rank, type Suit } from './cards.ts'
 import { CONFIG } from './config.ts'
-import { DRINK_IDS, GUESTS, GUEST_IDS, type GuestId, canDrink, canShop, sellPrice } from './guests.ts'
+import { DRINK_IDS, GUESTS, GUEST_IDS, type GuestId, canDrink, canShop, sellPrice, shopBlock } from './guests.ts'
 import { choose, viewFor } from './opponent.ts'
 import { dealFrom, legalCards, plainMods, score } from './round.ts'
 import { type Run, newRun, payout, startRun, step } from './run.ts'
@@ -174,4 +174,15 @@ test('a drunk opponent plays any legal card, the same one every time', () => {
   const move = choose(view)
   expect(choose(viewFor(structuredClone(run.round), 1))).toEqual(move)
   expect(view.legal.some((c) => move.type === 'play' && c.id === move.card)).toBe(true)
+})
+
+test('the shop says why something cannot be bought', () => {
+  const run = inShop()
+  const [guest, drink] = [run.shop!.guests[0], run.shop!.drinks[0]]
+  const block = (change: Partial<Run>, action: Parameters<typeof shopBlock>[1]) => shopBlock({ ...run, ...change }, action)
+  expect(block({ money: 999 }, { type: 'buyGuest', guest })).toBeNull()
+  expect(block({ money: 0 }, { type: 'buyGuest', guest })).toBe('noMoney')
+  expect(block({ money: 0 }, { type: 'reroll' })).toBe('noMoney')
+  expect(block({ money: 999, guests: GUEST_IDS.filter((g) => g !== guest).slice(0, CONFIG.maxGuests) }, { type: 'buyGuest', guest })).toBe('tableFull')
+  expect(block({ money: 999, drinks: ['water', 'tea'] }, { type: 'buyDrink', drink })).toBe('glassesFull')
 })

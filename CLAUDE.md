@@ -147,8 +147,9 @@ Besonders testen: Farb- und Stichzwang, Ansage ohne Stich, Wertung nach gescheit
 ## Stil
 
 - Pixelart: abgenutzter Holztisch, kariertes Tischtuch, warmes Wirtshauslicht, eigene Kartengrafik
-- Sprites liegen in `src/assets`, `npm run art` erzeugt sie aus `art/` neu. Gegner, Gäste und Stamperl sind gemalt, Bildkarten und Muster noch gezeichnet.
+- Sprites liegen in `src/assets`, `npm run art` erzeugt sie aus `art/` neu. Gegner, Gäste und Stamperl sind gemalt, Kiebitz, Bildkarten und Muster gezeichnet.
 - Gemalte Bilder (Figuren auf Magenta `#FF00FF`) holt `node art/import.mjs bild.jpg name` ins Raster nach `art/painted/`. Wer darauf ist, steht in `PAINTED` in `art/build.mjs`.
+- Hauptfigur ist der Kiebitz (`art/Kiebitz.svelte`, `src/lib/ui/Kiebitz.svelte`). Alles, was das Spiel erklärt, sagt er. Mehr dazu in PLAN.md.
 - Echtes Raster: feste Farben, keine Weichzeichnung, keine runden Ecken
 - Beim Zudrehen brüllt der Wirt groß am Bildschirm: **„ZUDREHT!“**, mit Faust am Tisch
 

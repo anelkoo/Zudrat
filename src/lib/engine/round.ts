@@ -155,6 +155,14 @@ export function legalCards(r: Round, p: Player): Card[] {
   return r.lead && isStrict(r) ? strictChoices(r.hands[p], r.lead, r.trump) : r.hands[p]
 }
 
+/** Which rule keeps this card in the human's hand while they have to answer, or null if it may be played. */
+export function cardBlock(r: Round, cardId: number): 'mustBeat' | 'mustFollow' | 'mustTrump' | null {
+  const legal = legalCards(r, 0)
+  if (!r.lead || !legal.length || legal.some((c) => c.id === cardId)) return null
+  if (legal[0].suit !== r.lead.suit) return 'mustTrump'
+  return beats(legal[0], r.lead, r.trump) ? 'mustBeat' : 'mustFollow'
+}
+
 const forbids = (r: Round, p: Player, rule: HouseRule) => p === 0 && r.mods.house === rule
 
 export const canClose = (r: Round, p: Player) => stockUsable(r, p) && !forbids(r, p, 'noClose')

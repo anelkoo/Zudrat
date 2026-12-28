@@ -43,16 +43,37 @@ export const wouldCatch = (run: Run, kind: TrickKind, cardId?: number) =>
 /** The real ace of this suit is already on the table, so playing a second one gets noticed. */
 export const aceAlreadyPlayed = (run: Run, suit: Suit) => playedCards(run.round).some((c) => sameFace(c, { suit, rank: 'A' }))
 
-/** Whether the trick is possible now: only before leading a card. swap and ace need the hand card they are used on. */
-export function canTrick(run: Run, kind: TrickKind, cardId?: number): boolean {
+export type TrickBlock =
+  | 'wait'
+  | 'answering'
+  | 'banned'
+  | 'used'
+  | 'closed'
+  | 'allSeen'
+  | 'fewCards'
+  | 'houseTrump'
+  | 'realAce'
+  | 'needsCard'
+  | 'isTrump'
+
+/** Why the trick is not possible now, or null if it is. swap and ace need the hand card they are used on. */
+export function trickBlock(run: Run, kind: TrickKind, cardId?: number): TrickBlock | null {
   const r = run.round
-  if (run.over || run.shop || !isLeading(r, 0) || r.mods.banned === kind) return false
-  if (kind === 'peek') return !r.cheated.includes(kind) && !r.closed && r.stock.some((c) => !r.peeked.includes(c.id))
+  if (run.over || run.shop || r.result || r.turn !== 0) return 'wait'
+  if (!isLeading(r, 0)) return 'answering'
+  if (r.mods.banned === kind) return 'banned'
+  if (kind === 'ace' ? !r.aces.length : r.cheated.includes(kind)) return 'used'
+  if (kind === 'ace') {
+    if (sleeveAce(run) === null) return 'realAce'
+  } else if (r.closed) return 'closed'
+  if (kind === 'peek') return r.stock.some((c) => !r.peeked.includes(c.id)) ? null : 'allSeen'
+  if (kind === 'swap' && !stockUsable(r, 0)) return 'fewCards'
+  if (kind === 'swap' && r.mods.house === 'noTrump') return 'houseTrump'
   const card = r.hands[0].find((c) => c.id === cardId)
-  if (!card) return false
-  if (kind === 'ace') return sleeveAce(run) !== null
-  return !r.cheated.includes(kind) && stockUsable(r, 0) && r.mods.house !== 'noTrump' && card.suit !== r.trump
+  if (!card) return 'needsCard'
+  return kind === 'swap' && card.suit === r.trump ? 'isTrump' : null
 }
+export const canTrick = (run: Run, kind: TrickKind, cardId?: number) => trickBlock(run, kind, cardId) === null
 
 /** Changes the run in place, step() hands it a copy. */
 export function doTrick(run: Run, trick: Trick) {

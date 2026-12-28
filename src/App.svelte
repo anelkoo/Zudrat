@@ -10,6 +10,7 @@
   import { type Slots, openSlots } from './lib/storage/slots.ts'
   import { Game, type GameEvent } from './lib/ui/game.svelte.ts'
   import { playSound } from './lib/ui/sound.ts'
+  import Kiebitz from './lib/ui/Kiebitz.svelte'
   import Shop from './lib/ui/Shop.svelte'
   import Table from './lib/ui/Table.svelte'
   import Tutorial from './lib/tutorial/Tutorial.svelte'
@@ -93,6 +94,9 @@
     else screen = 'start'
   }
 
+  const oneOf = (lines: string[], n: number) => lines[Math.abs(n) % lines.length]
+  const visit = Math.floor(Math.random() * 100)
+
   const running = $derived(game !== null && !game.run.over)
 </script>
 
@@ -104,9 +108,9 @@
   </main>
 {:else if screen === 'start'}
   <main class="page">
-    <img src="./icon.svg" alt="" width="128" height="128" />
     <h1>Zudrat</h1>
     <p>{t.tagline}</p>
+    <Kiebitz big mood="happy">{oneOf(t.quotes.hello, visit)}</Kiebitz>
     {#if notice}<p class="notice" role="alert">{t[notice]}</p>{/if}
     {#if running}
       <button class="primary" onclick={() => (screen = 'game')}>{t.resume}</button>
@@ -151,6 +155,9 @@
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="over-title">
         <h2 id="over-title">{over.reason === 'caught' ? t.overCaught : t.overLost}</h2>
         <p>{over.reason === 'caught' ? t.overBy[over.by] : t.overLostText(t.foes[game.run.foe].name)}</p>
+        <Kiebitz mood={newRecord ? 'happy' : over.reason === 'caught' ? 'shocked' : 'sly'}>
+          {oneOf(t.quotes[newRecord ? 'tipRecord' : over.reason === 'caught' ? 'tipCaught' : 'tipLost'], game.run.rng.s)}
+        </Kiebitz>
         <p class="total">{t.recordLine(game.run.stage, euro(game.run.money))}</p>
         <p class="record">
           {newRecord ? t.newRecord : record ? `${t.record}: ${t.recordLine(record.stage, euro(record.money))}` : ''}
