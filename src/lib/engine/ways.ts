@@ -109,6 +109,9 @@ export const PLACES: Record<PlaceId, Answer[]> = {
   present: [{ do: (r) => openPack(r, pick(r.rng, PACK_IDS) as PackId) }],
 }
 
+/** Everything on the way that has a picture. */
+export const SCENE_IDS = ['meeting', ...(Object.keys(PLACES) as PlaceId[])] as const
+
 export type AnswerBlock = 'gone' | 'noMoney' | 'notNow'
 export function answerBlock(run: Run, at: number): AnswerBlock | null {
   const { way } = run

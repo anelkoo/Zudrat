@@ -154,6 +154,7 @@
     if (asking !== drink) return void (asking = drink)
     if (!game.myTurn) return toast.show(t.blocked.wait)
     if (canDrink(run, drink, selected?.id)) return act({ type: 'drink', drink, card: selected?.id })
+    if (round.mods.dry) return toast.show(t.blocked.dry)
     // only these two can be impossible on the own turn
     if (drink === 'obstler') toast.show(t.blocked.alreadyFree)
     else toast.show(round.closed || !round.stock.length ? t.blocked.closed : t.blocked.needsCard)
@@ -185,7 +186,10 @@
 
   <section class="opponent" aria-label={t.opponent}>
     <div class="portrait"><Opponent mood={game.mood} foe={run.foe} /></div>
-    <p class="foe"><strong>{t.foes[run.foe].name}{isBossStage(run.stage) ? ` (${isFinalStage(run.stage) ? t.finalBoss : t.boss})` : ''}</strong> {rule}</p>
+    <p class="foe">
+      <strong>{t.foes[run.foe].name}{isBossStage(run.stage) ? ` (${isFinalStage(run.stage) ? t.finalBoss : t.boss})` : ''}</strong> {rule}
+      {#if run.bossRule}<em>{t.bossRules[run.bossRule].name}: {t.bossRules[run.bossRule].text}</em>{/if}
+    </p>
     <p class={['quote', { empty: !game.quote }]} aria-live="polite">{game.quoteText(t)}</p>
     <div class={['backs', { seen: round.mods.showHand }]}>
       {#each round.hands[1] as card (card.id)}<CardView card={round.mods.showHand ? card : null} {t} />{/each}
@@ -410,6 +414,11 @@
   .foe strong {
     font: 700 15px/1.2 var(--display);
     color: var(--gold);
+  }
+  .foe em {
+    display: block;
+    font-style: normal;
+    color: var(--warn);
   }
   .portrait {
     grid-row: span 3;

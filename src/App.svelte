@@ -1,26 +1,34 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { rewardFor } from './lib/engine/config.ts'
+  import { CONFIG, rewardFor } from './lib/engine/config.ts'
   import { type FoeId } from './lib/engine/foes.ts'
-  import { cycleAfter, matchWinner, startRun } from './lib/engine/run.ts'
+  import { type Action, type Options, type Run, canRetire, cycleAfter, matchWinner, startRun } from './lib/engine/run.ts'
   import { pocketOf } from './lib/engine/stoss.ts'
-  import { type Run } from './lib/engine/run.ts'
   import { euro, languageOf, textsFor } from './lib/i18n/index.ts'
   import { claimWindow } from './lib/storage/lock.ts'
   import { DEFAULTS, type GameRecord, type Settings, isBetter, loadCycle, loadRecord, loadSettings } from './lib/storage/profile.ts'
+  import { type Progress, dailyFor, loadProgress, newlyOpen, noProgress, seedText, track } from './lib/storage/progress.ts'
   import { Saver } from './lib/storage/save.ts'
   import { type Slots, openSlots } from './lib/storage/slots.ts'
   import { Game, type GameEvent } from './lib/ui/game.svelte.ts'
   import { playSound } from './lib/ui/sound.ts'
+  import Collection from './lib/ui/Collection.svelte'
   import Kiebitz from './lib/ui/Kiebitz.svelte'
+  import Setup from './lib/ui/Setup.svelte'
+  import Thing from './lib/ui/Thing.svelte'
   import Shop from './lib/ui/Shop.svelte'
+  import Stats from './lib/ui/Stats.svelte'
   import Table from './lib/ui/Table.svelte'
+  import Way from './lib/ui/Way.svelte'
   import Tutorial from './lib/tutorial/Tutorial.svelte'
 
-  let screen: 'loading' | 'blocked' | 'start' | 'game' | 'options' | 'tutorial' = $state('loading')
+  let screen: 'loading' | 'blocked' | 'start' | 'game' | 'options' | 'tutorial' | 'setup' | 'collection' | 'stats' = $state('loading')
   let settings: Settings = $state({ ...DEFAULTS })
   let record = $state<GameRecord | null>(null)
   let newRecord = $state(false)
+  let progress: Progress = $state.raw(noProgress())
+  /** As it was when the run began, to tell what has opened up since. */
+  let earlier: Progress = $state.raw(noProgress())
   let game = $state.raw<Game | null>(null)
   let notice = $state<'saveBroken' | 'loadFailed' | null>(null)
   let saveFailed = $state(false)
@@ -31,7 +39,8 @@
   let saver: Saver | null = null
 
   let t = $derived(textsFor(settings))
-  let result = $derived(game && !game.shown && !game.run.over && !game.run.shop ? game.run.round.result : null)
+  let result = $derived(game && !game.shown && !game.run.over && !game.run.shop && !game.run.way ? game.run.round.result : null)
+  let opened = $derived(newlyOpen(earlier, progress))
   let over = $derived(game && !game.shown ? game.run.over : null)
   $effect(() => {
     document.documentElement.lang = languageOf(settings)
@@ -45,6 +54,10 @@
       settings = await loadSettings(slots)
       record = await loadRecord(slots)
       cycle = await loadCycle(slots)
+      progress = await loadProgress(slots)
+      // the record is older than the statistics
+      if (record && record.stage > progress.bestStage) progress = { ...progress, bestStage: record.stage }
+      earlier = progress
       saver = new Saver(slots, (failed) => (saveFailed = failed))
       const loaded = await saver.load()
       run = loaded.run
@@ -66,26 +79,47 @@
     if (settings.sound) playSound(event)
   }
 
-  function start() {
+  function start(seed: number | null = null, options: Options = {}) {
     // giving up a run counts too
     if (game && !game.run.over) keepRecord(game.run)
-    const run = startRun(crypto.getRandomValues(new Int32Array(1))[0], cycle)
+    const run = startRun(seed ?? crypto.getRandomValues(new Int32Array(1))[0], { ...options, cycle })
+    earlier = progress
+    count(track(progress, null, run))
     newRecord = askNew = false
     notice = null
     onChange(run)
     open(run)
   }
 
-  function onChange(run: Run) {
+  /** The same kind of run once more, a given number included. */
+  function again({ mode, seed, start: pack, level }: Run) {
+    start(mode === 'normal' ? null : seed, { mode, start: pack, level })
+  }
+
+  let today = $state.raw(dailyFor(new Date()))
+  let daily = $derived(progress.daily?.date === today.seed ? progress.daily : null)
+
+  function count(next: Progress) {
+    if (next === progress) return
+    progress = next
+    slots?.put('progress', next).catch(() => (saveFailed = true))
+  }
+
+  function onChange(run: Run, before?: Run, action?: Action) {
     saver?.save(run)
+    if (before) count(track(progress, before, run, action))
+    if (run.over) keepRecord(run)
+    if (run.mode === 'normal') keepCycle(run)
+  }
+
+  function keepCycle(run: Run) {
     const rest = cycleAfter(run)
     if (rest.length !== cycle?.length) slots?.put('cycle', rest).catch(() => (saveFailed = true))
     cycle = rest
-    if (run.over) keepRecord(run)
   }
 
   function keepRecord(run: Run) {
-    if (!isBetter(run, record)) return
+    if (run.mode === 'seed' || !isBetter(run, record)) return
     record = { stage: run.stage, money: run.money }
     newRecord = true
     slots?.put('record', $state.snapshot(record)).catch(() => (saveFailed = true))
@@ -108,6 +142,9 @@
   const running = $derived(game !== null && !game.run.over)
 </script>
 
+<!-- the app can stay open over midnight -->
+<svelte:document onvisibilitychange={() => (today = dailyFor(new Date()))} />
+
 {#if screen === 'blocked'}
   <main class="page">
     <h1>Zudrat</h1>
@@ -120,15 +157,25 @@
     <p>{t.tagline}</p>
     <Kiebitz big mood="happy">{oneOf(t.quotes.hello, visit)}</Kiebitz>
     {#if notice}<p class="notice" role="alert">{t[notice]}</p>{/if}
-    {#if running}
-      <button class="primary" onclick={() => (screen = 'game')}>{t.resume}</button>
-      <button onclick={() => (askNew ? start() : (askNew = true))}>{askNew ? t.newRunAsk : t.play}</button>
-    {:else}
-      <button class="primary" onclick={start}>{t.play}</button>
-    {/if}
-    <button onclick={() => (screen = 'options')}>{t.options}</button>
+    {#if running}<button class="primary" onclick={() => (screen = 'game')}>{t.resume}</button>{/if}
+    <button class={{ primary: !running }} onclick={() => (screen = 'setup')}>{t.play}</button>
+    <button class="daily" onclick={() => (running && !askNew ? (askNew = true) : start(today.seed, { ...today, mode: 'daily' }))}>
+      {askNew ? t.newRunAsk : t.daily.title}
+      <small>{askNew ? '' : daily ? t.daily.done(t.recordLine(daily.stage, euro(daily.money))) : t.daily.open}</small>
+    </button>
+    <div class="row three">
+      <button onclick={() => (screen = 'collection')}>{t.collection.title}</button>
+      <button onclick={() => (screen = 'stats')}>{t.stats.title}</button>
+      <button onclick={() => (screen = 'options')}>{t.options}</button>
+    </div>
     <p class="record">{record ? `${t.record}: ${t.recordLine(record.stage, euro(record.money))}` : t.noRecord}</p>
   </main>
+{:else if screen === 'setup'}
+  <Setup {t} {progress} warn={running} onStart={start} onBack={() => (screen = 'start')} />
+{:else if screen === 'collection'}
+  <Collection {t} {progress} onBack={() => (screen = 'start')} />
+{:else if screen === 'stats'}
+  <Stats {t} {progress} onBack={() => (screen = 'start')} />
 {:else if screen === 'options'}
   <main class="page">
     <h1>{t.options}</h1>
@@ -154,6 +201,8 @@
 {:else if screen === 'game' && game}
   {#if game.run.shop}
     <Shop {game} {t} onMenu={() => (screen = 'start')} />
+  {:else if game.run.way}
+    <Way {game} {t} onMenu={() => (screen = 'start')} />
   {:else}
     <Table {game} {t} onMenu={() => (screen = 'start')} />
   {/if}
@@ -161,21 +210,25 @@
   {#if over}
     <div class="shade">
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="over-title">
-        <h2 id="over-title">{over.reason === 'caught' ? t.overCaught : t.overLost}</h2>
-        <p>{over.reason === 'caught' ? t.overBy[over.by] : t.overLostText(t.foes[game.run.foe].name)}</p>
-        <Kiebitz mood={newRecord ? 'happy' : over.reason === 'caught' ? 'shocked' : 'sly'}>
-          {oneOf(t.quotes[newRecord ? 'tipRecord' : over.reason === 'caught' ? 'tipCaught' : 'tipLost'], game.run.rng.s)}
+        <h2 id="over-title">{over.reason === 'caught' ? t.overCaught : over.reason === 'won' ? t.overWon : t.overLost}</h2>
+        <p>{over.reason === 'caught' ? t.overBy[over.by] : over.reason === 'won' ? t.overWonText : t.overLostText(t.foes[game.run.foe].name)}</p>
+        <Kiebitz mood={newRecord || over.reason === 'won' ? 'happy' : over.reason === 'caught' ? 'shocked' : 'sly'}>
+          {oneOf(t.quotes[over.reason === 'won' ? 'tipWon' : newRecord ? 'tipRecord' : over.reason === 'caught' ? 'tipCaught' : 'tipLost'], game.run.rng.s)}
         </Kiebitz>
         <p class="total">{t.recordLine(game.run.stage, euro(game.run.money))}</p>
         <p class="record">
           {newRecord ? t.newRecord : record ? `${t.record}: ${t.recordLine(record.stage, euro(record.money))}` : ''}
         </p>
+        {#each opened.starts as id (id)}<p class="opened"><span><Thing start={id} /></span>{t.opened.start(t.starts[id].name)}</p>{/each}
+        {#if opened.level}<p class="opened">{t.opened.level(opened.level)}</p>{/if}
         <h3>{t.tricksUsed}</h3>
         <ul>
           {#each ['peek', 'swap', 'ace'] as const as kind (kind)}<li>{t.tricks[kind]}<strong>{game.run.used[kind]}</strong></li>{/each}
+          <li>{t.setup.seed}<strong class="seed">{seedText(game.run.seed)}</strong></li>
         </ul>
+        {#if game.run.mode === 'daily' && earlier.daily?.date === game.run.seed}<p class="record">{t.daily.again}</p>{/if}
         <!-- svelte-ignore a11y_autofocus -->
-        <button class="primary" autofocus onclick={start}>{t.again}</button>
+        <button class="primary" autofocus onclick={() => again(game!.run)}>{t.again}</button>
         <button onclick={() => (screen = 'start')}>{t.menu}</button>
       </div>
     </div>
@@ -191,10 +244,15 @@
         {#if matchWinner(game.run) === 0}
           {#if rewardFor(game.run.stage)}<p>{t.bossBeaten(euro(rewardFor(game.run.stage)))}</p>{/if}
           {#if (rewardFor(game.run.stage) || !game.run.match[1]) && game.run.stoss.length < pocketOf(game.run)}<p>{t.stossWon}</p>{/if}
-          <p>{t.matchWon(game.run.stage + 1)}</p>
+          {#if game.run.bet}<p>{t.places.bet.name}: {euro(CONFIG.betReward, true)}</p>{/if}
+          {#if canRetire(game.run)}
+            <h3>{t.won.title}</h3>
+            <p>{t.won.text}</p>
+            <button onclick={() => game!.act({ type: 'retire' })}>{t.won.retire}</button>
+          {:else}<p>{t.matchWon(game.run.stage + 1)}</p>{/if}
         {/if}
         <!-- svelte-ignore a11y_autofocus -->
-        <button class="primary" autofocus onclick={() => game!.act({ type: 'next' })}>{t.next}</button>
+        <button class="primary" autofocus onclick={() => game!.act({ type: 'next' })}>{canRetire(game.run) ? t.won.on : t.next}</button>
       </div>
     </div>
   {/if}
@@ -232,6 +290,39 @@
   }
   .record {
     color: var(--muted);
+  }
+  .daily small {
+    display: block;
+    font-size: 14px;
+    color: var(--gold);
+  }
+  .row.three {
+    width: min(100%, 340px);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .three button {
+    padding: 6px 2px;
+    font-size: 15px;
+  }
+  .opened {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 4px 8px;
+    font-weight: 700;
+    color: var(--ink);
+    background: var(--gold);
+  }
+  .opened span {
+    width: 48px;
+    height: 48px;
+  }
+  .seed {
+    user-select: text;
+    -webkit-user-select: text;
   }
   .row {
     width: min(100%, 360px);

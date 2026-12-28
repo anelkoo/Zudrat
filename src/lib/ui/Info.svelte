@@ -2,7 +2,9 @@
   import { type Card, RANKS, SUITS } from '../engine/cards.ts'
   import { type Run } from '../engine/run.ts'
   import { seatsOf } from '../engine/shop.ts'
+  import { levelRules } from '../engine/starts.ts'
   import { type Texts } from '../i18n/de.ts'
+  import { seedText } from '../storage/progress.ts'
   import CardView from './CardView.svelte'
   import Guest from './Guest.svelte'
   import Sheet from './Sheet.svelte'
@@ -36,6 +38,15 @@
       <li class="none">{t.info.noVouchers}</li>
     {/each}
   </ul>
+
+  <h3>{t.setup.start}</h3>
+  <ul>
+    <li><span><Thing start={run.start} /></span><p><strong>{t.starts[run.start].name}</strong> {t.starts[run.start].text}</p></li>
+  </ul>
+  <p class="small">
+    {t.setup.level} {run.level}{run.won ? `, ${t.won.endless}` : ''}, {t.setup.seed} <b>{seedText(run.seed)}</b>
+    {#each levelRules(run.level) as level (level)}<br />{t.levels[level]}{/each}
+  </p>
 
   <h3>{t.info.deck(run.deck.length)}</h3>
   <p class="edition" aria-live="polite">
@@ -91,6 +102,11 @@
   }
   li strong {
     display: block;
+  }
+  .small {
+    margin-top: 6px;
+    font-size: 14px;
+    color: #6b4a2f;
   }
   .edition {
     min-height: 2.6em;
