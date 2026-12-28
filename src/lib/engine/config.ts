@@ -23,7 +23,7 @@ export const CONFIG = {
   doubleAce: 35,
   /** Everything gets this much more expensive per stage. */
   attentionPerStage: 0.12,
-  honestTrick: 1,
+  honestTrick: 3,
   matchWon: 30,
 
   /** Every third stage is a boss: the opponent's rule is one step harder. Every ninth is a final boss. */
@@ -43,7 +43,7 @@ export const CONFIG = {
     farmer: { stake: 2, matchPoints: [0, 1, 1, 1] },
     legend: [4, 7, 10, 13],
     krampus: [2, 4, 6, 9],
-    gossip: [2, 4, 5, 7],
+    gossip: [4, 6, 7, 9],
     taxman: [5, 10, 15, 25],
     undertaker: [1, 2, 2, 3],
     customs: [-4, -10, -10, -10],

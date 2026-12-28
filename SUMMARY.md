@@ -39,7 +39,7 @@ Alle Regeln und Zahlen stehen in [REGELN.md](REGELN.md), Entscheidungen in [DECI
 ## Bekannte Probleme
 
 - **Nicht auf echten Geräten getestet**, nur im simulierten Handyformat. Die Installer (Tauri) habe ich nicht gebaut.
-- **Balance ist nur simuliert.** Ein planloser Testspieler gewinnt etwa 7 % der Runs. Wie schwer es für dich ist, zeigt erst das Spielen.
+- **Balance ist nur simuliert.** Ein planloser Testspieler gewinnt etwa 6 % der Runs. Wie schwer es für dich ist, zeigt erst das Spielen.
 - **Der Einstieg ist hart:** Der Testspieler verliert etwa jedes zweite Match in Stage 1. Ist dir das zu viel, senk `targets` in `src/lib/engine/config.ts`.
 - **Der „Gezinkte Stoß“** ist das stärkste Startpackl, der „Hochzeitsstoß“ das schwächste.
 - **Tagesrunde ohne Online-Vergleich**, weil es keinen Server gibt.

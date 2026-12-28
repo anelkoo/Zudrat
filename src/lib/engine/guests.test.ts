@@ -50,7 +50,7 @@ const EFFECTS: Record<GuestId, () => void> = {
     expect(round.peeked).toEqual([round.stock[0].id])
   },
   smuggler: () => expect([trickCost(setup(['smuggler']), 'swap'), trickCost(setup(['smuggler']), 'peek')]).toEqual([15, 10]),
-  priest: () => expect(play(setup(['priest'], { suspicion: 50 }), 'hA', 'hJ').suspicion).toBe(46),
+  priest: () => expect(play(setup(['priest'], { suspicion: 50 }), 'hA', 'hJ').suspicion).toBe(50 - CONFIG.honestTrick - 3),
   musician: () => expect(end(setup(['musician'], { suspicion: 50 })).suspicion).toBe(end(setup([], { suspicion: 50 })).suspicion - 10),
   landlady: () => expect(toShop(setup(['landlady'], { suspicion: 50 })).suspicion).toBe(30),
   lawyer: () => {
@@ -149,8 +149,8 @@ const EFFECTS: Record<GuestId, () => void> = {
   emperor: () => expect(play(setup(['emperor']), 'sA', 'sK').round.bonus.mult).toBe(1.2),
   hotspur: () => {
     expect(deal(setup(['hotspur'])).round.bonus.mult).toBe(1.6)
-    expect(lose(setup(['hotspur'], { suspicion: 20 })).suspicion).toBe(23)
-    expect(lose(setup(['hotspur'], { suspicion: 97 })).over).toEqual({ reason: 'caught', by: 'guest' })
+    expect(lose(setup(['hotspur'], { suspicion: 20 })).suspicion).toBe(20 - CONFIG.honestTrick + 4)
+    expect(lose(setup(['hotspur'], { suspicion: 99 })).over).toEqual({ reason: 'caught', by: 'guest' })
   },
   archduke: () => expect(deal(setup(['archduke', 'banker'])).round.bonus.mult).toBeCloseTo(1.12 ** 2),
   twins: () => {
@@ -176,7 +176,7 @@ const EFFECTS: Record<GuestId, () => void> = {
   jeweller: () => expect(play(setup(['jeweller']), 'dA', 'dK').money).toBe(2),
   clover: () => {
     const run = table('cA hA dA sA cJ', 'cK dJ sK hQ dK', 's10', { guests: ['clover'], suspicion: 50 })
-    expect(play(run, 'cA', 'cK').suspicion).toBe(50 - 1 - 4)
+    expect(play(run, 'cA', 'cK').suspicion).toBe(50 - CONFIG.honestTrick - 4)
   },
   conjurer: () => {
     expect(toShop(setup()).stoss).toHaveLength(0)

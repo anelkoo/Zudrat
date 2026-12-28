@@ -629,7 +629,7 @@ export const de = {
       'Am Button siehst du, welches Ass im Ärmel steckt, hier Kreuz. Heb den Kreuz-Buben an und tipp auf „Ass im Ärmel“: Er verschwindet, dafür hast du das Ass.',
       'Spiel dein falsches Kreuz-Ass aus.',
       'Oje! Der Gegner hatte das echte. Dasselbe Ass zweimal am Tisch kostet 35 extra. Das macht 100, und du fliegst raus. Zum Glück nur zur Übung.',
-      'Ein ehrlicher Stich senkt den Verdacht um 1, ein gewonnenes Match um 30. In jeder Stage sitzt ein anderer Gegner da, und alle passen immer besser auf. Viel Glück, ich bleib in der Nähe!',
+      `Ein ehrlicher Stich senkt den Verdacht um ${CONFIG.honestTrick}, ein gewonnenes Match um 30. In jeder Stage sitzt ein anderer Gegner da, und alle passen immer besser auf. Viel Glück, ich bleib in der Nähe!`,
     ],
   },
   quotes: {

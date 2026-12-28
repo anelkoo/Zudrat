@@ -132,7 +132,7 @@ test('an ace that is only the open trump card does not count as played', () => {
 
 test('an honest trick lowers suspicion, one after cheating does not', () => {
   const honest = step(step(setup({ suspicion: 50 }), { type: 'play', card: hK.id }), { type: 'play', card: hA.id })
-  expect(honest.suspicion).toBe(49)
+  expect(honest.suspicion).toBe(50 - CONFIG.honestTrick)
   let cheated = step(setup({ suspicion: 50 }), { type: 'peek' })
   cheated = step(step(cheated, { type: 'play', card: hK.id }), { type: 'play', card: hA.id })
   expect(cheated.suspicion).toBe(50 + CONFIG.tricks.peek)
@@ -172,7 +172,7 @@ test('winning the match lowers suspicion by 30 and the next stage starts at 0:0'
   let end = step(run, { type: 'play', card: card('diamond', 'A').id })
   end = step(end, { type: 'play', card: dJ.id })
   expect(end.round.result?.winner).toBe(0)
-  expect(end.suspicion).toBe(50 - 1 - 30)
+  expect(end.suspicion).toBe(50 - CONFIG.honestTrick - 30)
   end = step(end, { type: 'next' })
   expect(end).toMatchObject({ stage: 2, match: [0, 0] })
 })

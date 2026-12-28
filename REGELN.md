@@ -32,7 +32,7 @@ Alle Tricks gehen nur, wenn du ausspielst, und jeder einmal pro Runde. Mehrere i
 - Die Farbe des Asses wird zu Beginn jeder Runde ausgelost und steht am Button. Hast du das echte Ass dieser Farbe auf der Hand, ist der Trick gesperrt.
 - Sobald das falsche und ein echtes Ass dieser Farbe in Stichen gefallen sind, kostet das 35 extra. Zwei echte Asse sind erlaubt. Liegen sie im selben Stich, gewinnt das zuerst gespielte.
 - Eine weggetauschte Karte ist für die Runde weg.
-- Ein ehrlicher Stich ist einer, in dem du seit dem letzten Stich keinen Trick benutzt hast.
+- Ein ehrlicher Stich senkt den Verdacht um 3. Ehrlich ist einer, in dem du seit dem letzten Stich keinen Trick benutzt hast.
 - Auch ein abgebrochener Run zählt für den Rekord.
 
 ## Punkte und Multi
@@ -323,12 +323,12 @@ Je 300 simulierte Runs mit einem einfachen Spieler (`src/lib/engine/bot.ts`). Er
 | Spielweise | Stage im Schnitt | Die besten 10 % ab | Rausgeflogen |
 |---|---|---|---|
 | Ehrlich, ohne Einkäufe | 2,0 | 3 | 0 % |
-| Mäßig schummeln (Verdacht unter 50), ohne Einkäufe | 2,3 | 4 | 0 % |
-| Immer schummeln, ohne Einkäufe | 1,4 | 2 | 81 % |
+| Mäßig schummeln (Verdacht unter 50), ohne Einkäufe | 2,5 | 4 | 0 % |
+| Immer schummeln, ohne Einkäufe | 1,5 | 2 | 76 % |
 | Ehrlich mit Einkäufen | 2,8 | 6 | 0 % |
-| Mäßig schummeln mit Einkäufen | 3,7 | 8 | 1 % |
+| Mäßig schummeln mit Einkäufen | 3,6 | 7 | 1 % |
 
-Mit Einkäufen und mäßigem Schummeln gewinnt er etwa 7 % der Runs. Die Startpackl liegen im Schnitt zwischen Stage 2,9 (Hochzeitsstoß) und 4,9 (Gezinkter Stoß), die Stufen drücken den Schnitt von 3,6 auf 2,5.
+Mit Einkäufen und mäßigem Schummeln gewinnt er etwa 6 % der Runs. Die Startpackl liegen im Schnitt zwischen Stage 2,9 (Hochzeitsstoß) und 4,9 (Gezinkter Stoß), die Stufen drücken den Schnitt von 3,6 auf 2,5.
 
 Nachrechnen mit `npx vitest run --disable-console-intercept simulation`.
 

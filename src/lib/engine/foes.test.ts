@@ -108,7 +108,7 @@ const RULES: Record<FoeId, () => void> = {
     expect(wouldCatch({ ...run, suspicion: 65 }, 'ace', id('dJ'))).toBe(true)
   },
   gendarme: () => {
-    expect(lose(against('sepp', { suspicion: 50 })).suspicion).toBe(49)
+    expect(lose(against('sepp', { suspicion: 50 })).suspicion).toBe(50 - CONFIG.honestTrick)
     expect(lose(against('gendarme', { suspicion: 50, guests: ['priest'] })).suspicion).toBe(50)
   },
   host: () => {
@@ -143,8 +143,8 @@ const RULES: Record<FoeId, () => void> = {
   },
   gossip: () => {
     const by = against('gossip').round.mods.gossip
-    expect(by).toBe(2)
-    expect(lose(against('gossip', { suspicion: 50 })).suspicion).toBe(50 - 1 + by)
+    expect(by).toBe(4)
+    expect(lose(against('gossip', { suspicion: 50 })).suspicion).toBe(50 - CONFIG.honestTrick + by)
     expect(lose(against('gossip', { suspicion: 99 })).over).toEqual({ reason: 'caught', by: 'gossip' })
   },
   taxman: () => expect(step(against('taxman'), { type: 'peek' }).money).toBe(-5),

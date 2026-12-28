@@ -606,7 +606,7 @@ export const en: Texts = {
       'The button shows which ace is up your sleeve, here clubs. Lift the jack of clubs and tap "Ace up sleeve": it disappears and you get the ace.',
       'Play your false ace of clubs.',
       'Oh dear! The opponent had the real one. The same ace twice on the table costs 35 extra. That makes 100, and you are thrown out. Luckily this was only practice.',
-      'An honest trick lowers suspicion by 1, a won match by 30. Every stage brings another opponent, and they all watch more and more closely. Good luck, I will be around!',
+      `An honest trick lowers suspicion by ${CONFIG.honestTrick}, a won match by 30. Every stage brings another opponent, and they all watch more and more closely. Good luck, I will be around!`,
     ],
   },
   quotes: {

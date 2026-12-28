@@ -95,7 +95,7 @@ describe('every voucher does what the text says', () => {
     wedding: () => expect(deal(setup({ vouchers: ['wedding'], guests: ['couple'] })).mods.marriage).toBe(1.875),
     goodName: () => {
       const run = setup({ vouchers: ['goodName'], suspicion: 50 })
-      expect(step(step(run, { type: 'play', card: id('hK') }), { type: 'play', card: id('hA') }).suspicion).toBe(47)
+      expect(step(step(run, { type: 'play', card: id('hK') }), { type: 'play', card: id('hA') }).suspicion).toBe(50 - CONFIG.honestTrick - 2)
     },
     gloves: () => expect(trickCost(setup({ vouchers: ['gloves'] }), 'swap')).toBe(24),
     sleeves: () => expect(pocketOf(setup({ vouchers: ['sleeves'] }))).toBe(3),

@@ -97,7 +97,7 @@ Schummeln geht nur, wenn man selbst ausspielt, und vor der gespielten Karte. Jed
 - Skala 0 bis 100, immer sichtbar. Bei 100 ist der Run sofort vorbei.
 - Kein Zufall: Die Kosten jedes Tricks stehen vor dem Einsatz am Button.
 - Formel: `Kosten × Aufmerksamkeit des Gegners` (1,0 in Stage 1, danach +0,12 pro Stage)
-- Pro ehrlich gespieltem Stich sinkt der Verdacht um 1. Ehrlich heißt: kein Trick seit dem letzten Stich.
+- Pro ehrlich gespieltem Stich sinkt der Verdacht um 3. Ehrlich heißt: kein Trick seit dem letzten Stich.
 - Der Verdacht bleibt zwischen den Runden bestehen. Nach einem gewonnenen Match sinkt er um 30.
 
 ## Geld und Risiko
