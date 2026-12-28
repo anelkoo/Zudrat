@@ -251,13 +251,14 @@
   }
   .next {
     display: grid;
-    grid-template-columns: 48px 1fr;
+    grid-template-columns: 72px 1fr;
     align-items: center;
     gap: 12px;
     margin-bottom: 8px;
   }
   .next span {
-    height: 48px;
+    --rendering: auto;
+    height: 72px;
   }
   .next strong {
     color: var(--gold);

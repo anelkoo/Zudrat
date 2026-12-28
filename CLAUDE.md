@@ -148,6 +148,7 @@ Besonders testen: Farb- und Stichzwang, Ansage ohne Stich, Wertung nach gescheit
 
 - Pixelart: abgenutzter Holztisch, kariertes Tischtuch, warmes Wirtshauslicht, eigene Kartengrafik
 - Sprites liegen in `src/assets`. Die Zeichnungen dazu stehen in `art/`, `npm run art` erzeugt die Sprites neu.
+- Gemalte Bilder (Figuren auf Magenta `#FF00FF`) holt `node art/import.mjs bild.jpg name` ins Raster nach `art/painted/`. Wer darauf ist, steht in `PAINTED` in `art/build.mjs`.
 - Echtes Raster: feste Farben, keine Weichzeichnung, keine runden Ecken
 - Beim Zudrehen brüllt der Wirt groß am Bildschirm: **„ZUDREHT!“**, mit Faust am Tisch
 

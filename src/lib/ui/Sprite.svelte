@@ -23,6 +23,7 @@
     display: block;
     width: 100%;
     height: 100%;
-    image-rendering: pixelated;
+    /* set --rendering to auto where the dots do not fit the screen */
+    image-rendering: var(--rendering, pixelated);
   }
 </style>

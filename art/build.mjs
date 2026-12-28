@@ -1,43 +1,13 @@
 // Turns the drawings in this folder into the sprite sheets in src/assets. Run it with: npm run art
-import { writeFileSync } from 'node:fs'
-import { deflateSync } from 'node:zlib'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { Resvg } from '@resvg/resvg-js'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { createServer } from 'vite'
+import { get, hex, image, png, read, set } from './image.mjs'
 
 const OUTLINE = [29, 19, 13]
 /** How many samples per pixel and direction decide about its color. */
 const FINE = 8
-
-// ---------- images: { w, h, px: Uint8Array of rgba }
-
-const image = (w, h) => ({ w, h, px: new Uint8Array(w * h * 4) })
-const get = (img, x, y) => (x < 0 || y < 0 || x >= img.w || y >= img.h ? null : [...img.px.subarray((y * img.w + x) * 4, (y * img.w + x) * 4 + 4)])
-const set = (img, x, y, [r, g, b, a = 255]) => img.px.set([r, g, b, a], (y * img.w + x) * 4)
-const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16))
-
-function png({ w, h, px }) {
-  const table = Array.from({ length: 256 }, (_, n) => {
-    for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1
-    return n >>> 0
-  })
-  const crc = (buf) => ~buf.reduce((c, b) => table[(c ^ b) & 255] ^ (c >>> 8), 0xffffffff) >>> 0
-  const chunk = (type, data) => {
-    const body = Buffer.concat([Buffer.from(type), data])
-    const out = Buffer.alloc(body.length + 8)
-    out.writeUInt32BE(data.length, 0)
-    body.copy(out, 4)
-    out.writeUInt32BE(crc(body), body.length + 4)
-    return out
-  }
-  const head = Buffer.alloc(13)
-  head.writeUInt32BE(w, 0)
-  head.writeUInt32BE(h, 4)
-  head.set([8, 6, 0, 0, 0], 8)
-  const rows = Buffer.alloc((w * 4 + 1) * h)
-  for (let y = 0; y < h; y++) rows.set(px.subarray(y * w * 4, (y + 1) * w * 4), y * (w * 4 + 1) + 1)
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(rows, { level: 9 })), chunk('IEND', Buffer.alloc(0))])
-}
 
 /** Every pixel gets the color that covers most of it, so there are no blurry in-between colors. */
 function pixelate(svg, size) {
@@ -108,6 +78,58 @@ function sheet(columns) {
     }),
   )
   return out
+}
+
+// ---------- painted pictures, brought in by art/import.mjs
+
+/** Painted portraits are this big, the drawn ones are doubled to fit. */
+const PORTRAIT = 116
+/** File in art/painted, portraits per row, and who is on it from the top left. */
+const PAINTED = [{ file: 'foes-1', perRow: 3, ids: ['sepp', 'drunk', 'granny', 'dean', 'gendarme', 'host', 'detective', 'gossip', 'taxman'] }]
+
+/** Copies what is in this part of the picture to the bottom center of an empty frame. */
+function cut(img, x0, y0, size, frame) {
+  let [left, right, bottom] = [size, 0, 0]
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++)
+      if (solid(get(img, x0 + x, y0 + y))) [left, right, bottom] = [Math.min(left, x), Math.max(right, x), Math.max(bottom, y)]
+  const out = image(frame, frame)
+  const dx = Math.floor((frame - (right - left + 1)) / 2) - left
+  for (let y = 0; y <= bottom; y++)
+    for (let x = left; x <= right; x++) {
+      const c = get(img, x0 + x, y0 + y)
+      const [tx, ty] = [x + dx, y + frame - 1 - bottom]
+      if (solid(c) && tx >= 0 && ty >= 0 && tx < frame) set(out, tx, ty, c)
+    }
+  return out
+}
+
+function double(img, frame) {
+  const out = image(frame, frame)
+  const [dx, dy] = [(frame - img.w * 2) / 2, frame - img.h * 2]
+  for (let y = 0; y < img.h * 2; y++) for (let x = 0; x < img.w * 2; x++) set(out, x + dx, y + dy, get(img, x >> 1, y >> 1))
+  return out
+}
+
+/** There is one painted face per opponent, so anger only shows as a red head. */
+function flush(img, much) {
+  const out = image(img.w, img.h)
+  for (let y = 0; y < img.h; y++)
+    for (let x = 0; x < img.w; x++) {
+      const c = get(img, x, y)
+      const [r, g, b] = c
+      // skin is redder than linen, and below the chin there is only clothing
+      const skin = solid(c) && y < img.h * 0.72 && r > 120 && g < r * 0.82 && g > b * 1.05 && g > 70
+      set(out, x, y, skin ? [Math.min(255, r + 18 * much), Math.round(g * (1 - 0.34 * much)), Math.round(b * (1 - 0.3 * much)), 255] : c)
+    }
+  return out
+}
+
+const painted = new Map()
+for (const { file, perRow, ids } of PAINTED) {
+  const img = read(new URL(`painted/${file}.png`, import.meta.url))
+  const size = Math.floor(img.w / perRow)
+  ids.forEach((id, i) => painted.set(id, cut(img, (i % perRow) * size, Math.floor(i / perRow) * size, size, PORTRAIT)))
 }
 
 // ---------- small things drawn dot by dot
@@ -194,7 +216,10 @@ const { GUEST_IDS, DRINK_IDS } = await load('/src/lib/engine/guests.ts')
 const [opponent, guest, glass, court] = await Promise.all(['Opponent', 'Guest', 'Glass', 'Court'].map(drawing))
 const save = (name, img) => writeFileSync(new URL(`../src/assets/${name}.png`, import.meta.url), png(img))
 
-save('foes', sheet(FOE_IDS.map((foe) => [0, 1, 2, 3].map((mood) => outline(shade(pixelate(opponent({ foe, mood }), 48)))))))
+save('foes', sheet(FOE_IDS.map((foe) => [0, 1, 2, 3].map((mood) => {
+  const face = painted.get(foe)
+  return face ? flush(face, [0, 0, 0.3, 0.75][mood]) : double(outline(shade(pixelate(opponent({ foe, mood }), 48))), PORTRAIT)
+}))))
 save('guests', sheet(GUEST_IDS.map((id) => {
   const img = shade(pixelate(guest({ guest: id }), 32))
   const badge = BADGES[id]
@@ -208,7 +233,6 @@ save('cloth', cloth())
 save('back', cardBack())
 
 // the icon as an svg made of squares, so Tauri can scale it to every size
-const { readFileSync } = await import('node:fs')
 const icon = shade(pixelate(readFileSync(new URL('icon.svg', import.meta.url), 'utf8'), 32))
 stamp(icon, ACE, 11, 6, hex('#b3261e'))
 const dots = []

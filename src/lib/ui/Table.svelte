@@ -421,8 +421,8 @@
   }
   .portrait {
     grid-row: span 3;
-    width: min(28cqw, 15cqh);
-    width: round(down, min(28cqw, 15cqh), 24px);
+    /* 116 dots */
+    width: 116px;
     aspect-ratio: 1;
   }
   .quote {
@@ -684,6 +684,8 @@
     }
     .portrait {
       grid-row: span 2;
+      width: 16cqh;
+      --rendering: auto;
     }
     .moves button {
       padding: 4px 8px;
