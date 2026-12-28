@@ -1,3 +1,4 @@
+import { FOE_IDS, type FoeId } from '../engine/foes.ts'
 import { type Run } from '../engine/run.ts'
 import { type Slots } from './slots.ts'
 
@@ -27,4 +28,10 @@ export async function loadSettings(slots: Slots): Promise<Settings> {
   if (raw?.language === 'de' || raw?.language === 'en') out.language = raw.language
   for (const key of ['dialect', 'sound', 'tutorialDone'] as const) if (typeof raw?.[key] === 'boolean') out[key] = raw[key]
   return out
+}
+
+/** The opponents still to come, kept apart from the run so a broken or given up run does not start them over. */
+export async function loadCycle(slots: Slots): Promise<FoeId[] | undefined> {
+  const raw = (await slots.get('cycle')) as FoeId[] | undefined
+  return Array.isArray(raw) && raw.every((foe) => FOE_IDS.includes(foe)) && new Set(raw).size === raw.length ? raw : undefined
 }

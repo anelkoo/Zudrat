@@ -57,13 +57,13 @@ button {
   background: #5d3a22;
   cursor: pointer;
 }
-button:active:not(:disabled) {
+button:active:not(.blocked) {
   filter: brightness(0.85);
   box-shadow: inset 0 3px 0 #0000004d;
 }
-button:disabled {
+/* looks off, but a tap explains why */
+button.blocked {
   opacity: 0.55;
-  cursor: default;
 }
 button.primary {
   background: var(--gold);

@@ -1,11 +1,13 @@
 import 'fake-indexeddb/auto'
 import { expect, test, vi } from 'vitest'
+import { simulate } from '../engine/bot.ts'
+import { CONFIG } from '../engine/config.ts'
 import { choose, viewFor } from '../engine/opponent.ts'
 import { type Run, newRun, step } from '../engine/run.ts'
 import { canTrick } from '../engine/tricks.ts'
 import { assertValidRun } from '../engine/validate.ts'
 import { claimWindow } from './lock.ts'
-import { DEFAULTS, isBetter, loadRecord, loadSettings } from './profile.ts'
+import { DEFAULTS, isBetter, loadCycle, loadRecord, loadSettings } from './profile.ts'
 import { Saver, checksum } from './save.ts'
 import { type Slots, openSlots } from './slots.ts'
 
@@ -56,44 +58,49 @@ test.each([
   expect((await new Saver(slots).load()).run).toEqual(a)
 })
 
-test.each([1, 2])('a version %i save goes on against Sepp', async (version) => {
-  let run = newRun(3)
-  while (!run.round.result) run = advance(run)
-  const { foe, met, guests, drinks, freeTrick, shop, ...first } = structuredClone(run) as any
-  const { mods, aces, cheated, ...round } = first.round
-  const { tipsy, foeHead, house, target, deadSuit, hidden, away, banned, curse, ...oldMods } = mods
-  const old =
-    version === 1
-      ? { ...first, turnTricks: [], round: { ...round, sleeve: null, result: { ...round.result, money: undefined } } }
-      : { ...first, guests, drinks, freeTrick, shop, turnTricks: [], round: { ...round, mods: oldMods } }
+test.each([1, 2, 3, 4])('a version %i save keeps stage, money and table, the match starts again', async (version) => {
+  const old: any = { ...newRun(3), stage: 5, money: 70, suspicion: 42, match: [2, 1], met: ['sepp'], turnTricks: [] }
+  for (const key of ['deck', 'nextId', 'grown', 'stoss', 'vouchers', 'cycle']) delete old[key]
+  if (version > 1) Object.assign(old, { guests: ['crowd', 'priest', 'couple', 'loafer', 'tither', 'banker', 'seer'], drinks: ['tea'] })
+  else for (const key of ['guests', 'drinks', 'freeTrick', 'shop']) delete old[key]
   const data = JSON.stringify(old)
   const slots = memory()
   slots.data.set('run-a', { version, seq: 7, data, sum: checksum(`${version}|7|${data}`) })
-  run.round.aces = ['heart']
-  expect(await new Saver(slots).load()).toEqual({ run, broken: false })
+  const { run, broken } = await new Saver(slots).load()
+  expect(broken).toBe(false)
+  expect(run).toMatchObject({ stage: 5, money: 70, suspicion: 42, match: [0, 0], shop: null })
+  expect(run!.guests).toHaveLength(version > 1 ? CONFIG.maxGuests : 0)
+  assertValidRun(run!)
+  expect(() => simulate(1, { limit: 0 }, 3)).not.toThrow()
+  // and it can be played on and saved
+  const next = advance(run!)
+  await new Saver(slots).save(next)
+  assertValidRun(next)
 })
 
-test('a version 3 save gets the rules it did not know yet', async () => {
-  const run = newRun(3)
-  const { target, deadSuit, hidden, away, banned, curse, ...mods } = run.round.mods
-  const data = JSON.stringify({ ...run, round: { ...run.round, mods } })
-  const slots = memory()
-  slots.data.set('run-a', { version: 3, seq: 1, data, sum: checksum(`3|1|${data}`) })
-  expect(await new Saver(slots).load()).toEqual({ run, broken: false })
+test('a run with everything in it is the same after loading, in the middle of a round and in the tavern', async () => {
+  const states: Run[] = []
+  for (let seed = 0; seed < 25; seed++) simulate(seed, { limit: 60, buys: true }, 12, (run) => states.push(run))
+  const full = (run: Run) =>
+    run.guests.length && run.vouchers.length && run.stoss.length && run.deck.some((c) => c.edition) && run.deck.length !== 20 && Object.keys(run.grown).length
+  const found = [states.find((r) => full(r) && r.shop), states.find((r) => full(r) && !r.shop && r.round.bonus.mult !== 1 && !r.over)]
+  for (const run of found) {
+    expect(run).toBeDefined()
+    const slots = memory()
+    await new Saver(slots).save(run!)
+    expect((await new Saver(slots).load()).run).toEqual(run)
+  }
 })
 
-test('an old save keeps a false ace that is already out', async () => {
-  const run = newRun(3) as any
-  const { round } = run
-  round.sleeve = [round.hands[0][0]]
-  round.hands[0][0] = { id: 20, suit: 'heart', rank: 'A' }
-  delete round.aces
-  delete round.cheated
-  const data = JSON.stringify({ ...run, guests: ['pickpocket'], turnTricks: ['ace'] })
+test('the cycle of opponents is stored on its own, nonsense is ignored', async () => {
   const slots = memory()
-  slots.data.set('run-a', { version: 2, seq: 1, data, sum: checksum(`2|1|${data}`) })
-  const { run: loaded } = await new Saver(slots).load()
-  expect(loaded!.round).toMatchObject({ aces: ['diamond'], cheated: ['ace'] })
+  expect(await loadCycle(slots)).toBeUndefined()
+  await slots.put('cycle', ['witch', 'baker'])
+  expect(await loadCycle(slots)).toEqual(['witch', 'baker'])
+  for (const bad of [['nobody'], ['witch', 'witch'], 'witch']) {
+    await slots.put('cycle', bad)
+    expect(await loadCycle(slots)).toBeUndefined()
+  }
 })
 
 test('two broken slots are reported and the record stays', async () => {

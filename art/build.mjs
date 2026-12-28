@@ -3,7 +3,10 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { Resvg } from '@resvg/resvg-js'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { createServer } from 'vite'
+import { dots } from './dots.mjs'
 import { get, hex, image, png, read, set } from './image.mjs'
+import { PEOPLE } from './people.mjs'
+import { STOSS_ART, VOUCHER_ART } from './things.mjs'
 
 const OUTLINE = [29, 19, 13]
 /** How many samples per pixel and direction decide about its color. */
@@ -115,6 +118,38 @@ const WALLS = {
   banker: '#6b8a9a',
   daredevil: '#d9662e',
   apprentice: '#a3b8c4',
+  carter: '#8fa36b',
+  tightrope: '#4a5f8a',
+  nun: '#c9a86a',
+  fiddler: '#3a2a4a',
+  miner: '#7a8a96',
+  scribe: '#a3b8a0',
+  dachshund: '#d2a94a',
+  smith: '#c06a3a',
+  florist: '#8fb8c8',
+  trumpeter: '#d9b05a',
+  raven: '#c8b8a0',
+  sexton: '#7a8a6a',
+  curler: '#a8c8d8',
+  bowlers: '#c98a5a',
+  hermit: '#5f7a5a',
+  miser: '#7a6a4a',
+  nightowl: '#2c3358',
+  pyro: '#28304a',
+  brewer: '#6a8a5a',
+  gilder: '#5a7a8a',
+  matchmaker: '#e0a8a0',
+  marketer: '#b8c87a',
+  porter: '#c9b48a',
+  baroness: '#c8a0b0',
+  emperor: '#a8843a',
+  hotspur: '#e0a04a',
+  archduke: '#8f3a34',
+  twins: '#d8b87a',
+  jeweller: '#b8a0c8',
+  clover: '#9ac0a0',
+  conjurer: '#7a3a5a',
+  coachman: '#9ab0a0',
 }
 
 /** Copies what is in this part of the picture to the bottom center of an empty frame. */
@@ -166,7 +201,16 @@ for (const [file, ids] of Object.entries(PAINTED)) {
   const size = Math.floor(img.w / 3)
   ids.forEach((id, i) => painted.set(id, [img, (i % 3) * size, Math.floor(i / 3) * size, size]))
 }
-const portrait = (id) => cut(...painted.get(id), PORTRAIT)
+/** A painted portrait wins over a drawn one, so adding a painting to PAINTED is enough to replace it. */
+const portrait = (id) => (painted.has(id) ? cut(...painted.get(id), PORTRAIT) : dots(PEOPLE[id], PORTRAIT))
+/** Phones shrink pictures that are too wide, so long lists wrap. frames: one picture per row of an entry. */
+function wrapped(list, cols, frames) {
+  const columns = Array.from({ length: cols }, () => [])
+  list.forEach((id, i) => columns[i % cols].push(...frames(id)))
+  const [{ w, h }] = columns[0]
+  for (const column of columns) while (column.length < columns[0].length) column.push(image(w, h))
+  return sheet(columns)
+}
 
 // ---------- small things drawn dot by dot
 
@@ -232,14 +276,22 @@ const drawing = async (name) => {
   return (props) => render(component, { props }).body.replace(/<!--.*?-->/g, '')
 }
 const { FOE_IDS } = await load('/src/lib/engine/foes.ts')
-const { GUEST_IDS, DRINK_IDS } = await load('/src/lib/engine/guests.ts')
+const { GUEST_IDS } = await load('/src/lib/engine/guests.ts')
+const { DRINK_IDS } = await load('/src/lib/engine/drinks.ts')
+const { STOSS_IDS } = await load('/src/lib/engine/stoss.ts')
+const { VOUCHER_IDS } = await load('/src/lib/engine/vouchers.ts')
+const { MOODS } = await load('/src/lib/ui/kiebitz.ts')
 const court = await drawing('Court')
+const kiebitz = await drawing('Kiebitz')
 const save = (name, img) => writeFileSync(new URL(`../src/assets/${name}.png`, import.meta.url), png(img))
 
-save('foes', sheet(FOE_IDS.map((foe) => [0, 0, 0.3, 0.75].map((anger) => flush(portrait(foe), anger)))))
-save('guests', sheet(GUEST_IDS.map((guest) => [onWall(portrait(guest), WALLS[guest])])))
+save('foes', wrapped(FOE_IDS, 10, (foe) => [0, 0, 0.3, 0.75].map((anger) => flush(portrait(foe), anger))))
+save('guests', wrapped(GUEST_IDS, 8, (guest) => [onWall(portrait(guest), WALLS[guest])]))
+save('stoss', wrapped(STOSS_IDS, 8, (id) => [dots(STOSS_ART[id], 64)]))
+save('vouchers', wrapped(VOUCHER_IDS, 8, (id) => [dots(VOUCHER_ART[id], 64)]))
 save('drinks', sheet(DRINK_IDS.map((drink) => [cut(...painted.get(drink), GLASS)])))
 save('court', sheet(['K', 'Q', 'J'].map((rank) => [true, false].map((red) => outline(shade(pixelate(court({ rank, red }), 24)))))))
+save('kiebitz', sheet(MOODS.map((mood) => [outline(shade(pixelate(kiebitz({ mood }), PORTRAIT)))])))
 save('wood', wood())
 save('cloth', cloth())
 save('back', cardBack())
@@ -247,16 +299,16 @@ save('back', cardBack())
 // the icon as an svg made of squares, so Tauri can scale it to every size
 const icon = shade(pixelate(readFileSync(new URL('icon.svg', import.meta.url), 'utf8'), 32))
 stamp(icon, ACE, 11, 6, hex('#b3261e'))
-const dots = []
+const squares = []
 for (let y = 0; y < 32; y++)
   for (let x = 0; x < 32; ) {
     const c = get(icon, x, y)
     let run = 1
     while (x + run < 32 && same(c, get(icon, x + run, y))) run++
-    dots.push(`<path fill="#${c.slice(0, 3).map((v) => v.toString(16).padStart(2, '0')).join('')}" d="M${x} ${y}h${run}v1h-${run}z"/>`)
+    squares.push(`<path fill="#${c.slice(0, 3).map((v) => v.toString(16).padStart(2, '0')).join('')}" d="M${x} ${y}h${run}v1h-${run}z"/>`)
     x += run
   }
-writeFileSync(new URL('../public/icon.svg', import.meta.url), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges">${dots.join('')}</svg>\n`)
+writeFileSync(new URL('../public/icon.svg', import.meta.url), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges">${squares.join('')}</svg>\n`)
 for (const size of [256, 512]) {
   const big = image(size, size)
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) set(big, x, y, get(icon, Math.floor((x * 32) / size), Math.floor((y * 32) / size)))

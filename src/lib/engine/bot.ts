@@ -1,17 +1,20 @@
-import { VALUE } from './cards.ts'
-import { CONFIG } from './config.ts'
-import { type DrinkId, type GuestId, GUESTS, canDrink, canShop } from './guests.ts'
+import { type Card, VALUE } from './cards.ts'
+import { SIP, type DrinkId, canDrink } from './drinks.ts'
+import { GUESTS, type GuestId, RARITIES } from './guests.ts'
 import { choose, viewFor } from './opponent.ts'
 import { type Action, type Run, startRun, step } from './run.ts'
+import { type ShopAction, canShop, rerollPrice, seatsOf } from './shop.ts'
+import { STOSS, type StossId, stossBlock } from './stoss.ts'
 import { type TrickKind, aceAlreadyPlayed, canTrick, sleeveAce, trickCost } from './tricks.ts'
+import { type VoucherId } from './vouchers.ts'
 
 /** A simple player for balancing: plays like the opponent and cheats while suspicion stays below the limit. */
 export interface Style {
   limit: number
-  /** Which guests it buys. Without this it keeps the table empty. */
-  buys?: (guest: GuestId) => boolean
-  /** Guests it starts with, for measuring one of them. */
-  start?: GuestId[]
+  /** Buys and uses whatever it can afford. Without this it stays away from the shop. */
+  buys?: boolean
+  /** What it starts with, for measuring one of them. */
+  start?: { guests?: GuestId[]; vouchers?: VoucherId[] }
 }
 
 /** The trump swap is worth the most, the ace only in trump. Without a limit it takes every chance. */
@@ -31,29 +34,55 @@ function cheat(run: Run, limit: number): Action | null {
 
 function drink(run: Run): Action | null {
   const usable = (d: DrinkId) => canDrink(run, d, run.round.hands[0][0]?.id)
-  const pick = run.drinks.find((d) => usable(d) && (d !== 'water' || run.suspicion >= CONFIG.drinks.water) && d !== 'apricot')
+  const pick = run.drinks.find((d) => usable(d) && (d !== 'water' || run.suspicion >= SIP.water) && d !== 'apricot')
   return pick ? { type: 'drink', drink: pick } : null
 }
 
-function shop(run: Run, { buys, limit }: Style): Action {
-  const wanted = run.shop!.guests
-    .filter((guest) => buys?.(guest) && canShop(run, { type: 'buyGuest', guest }))
-    .sort((a, b) => GUESTS[b] - GUESTS[a])[0]
-  if (wanted) return { type: 'buyGuest', guest: wanted }
-  const sip = buys && limit > 0 && run.shop!.drinks.find((d) => d !== 'apricot' && canShop(run, { type: 'buyDrink', drink: d }))
-  return sip ? { type: 'buyDrink', drink: sip } : { type: 'next' }
+/** High cards get copied and decorated, low ones burnt or changed. */
+function useStoss(run: Run): Action | null {
+  const cards = [...(run.shop ? run.deck : run.round.hands[0])].sort((a, b) => VALUE[b.rank] - VALUE[a.rank])
+  for (const stoss of run.stoss) {
+    if (stoss === 'confess' && run.suspicion < 30) continue
+    const best = STOSS[stoss].edition || stoss === 'double' || stoss === 'bride'
+    const card = !STOSS[stoss].card ? undefined : (best ? cards : [...cards].reverse()).find((c: Card) => !stossBlock(run, stoss, c.id))
+    if ((card || !STOSS[stoss].card) && !stossBlock(run, stoss, card?.id)) return { type: 'stoss', stoss, card: card?.id }
+  }
+  return null
 }
 
-export function simulate(seed: number, style: Style, maxStage = 40, onStep?: (run: Run) => void): Run {
+function shop(run: Run, { buys, limit }: Style): Action {
+  if (!buys) return { type: 'next' }
+  const used = run.shop!.free ? null : useStoss(run)
+  if (used) return used
+  const { guests, drinks, stoss, voucher } = run.shop!
+  const rank = (g: GuestId) => RARITIES.indexOf(GUESTS[g].rarity)
+  const wishes: ShopAction[] = [
+    ...[...guests].sort((a, b) => rank(b) - rank(a)).map((guest) => ({ type: 'buyGuest', guest }) as const),
+    ...(voucher ? [{ type: 'buyVoucher', voucher } as const] : []),
+    ...stoss.map((s: StossId) => ({ type: 'buyStoss', stoss: s }) as const),
+    ...(limit > 0 ? drinks.filter((d) => d !== 'apricot').map((d) => ({ type: 'buyDrink', drink: d }) as const) : []),
+  ]
+  const wish = wishes.find((w) => canShop(run, w))
+  if (wish) return wish
+  if (canShop(run, { type: 'reroll' }) && run.guests.length < seatsOf(run) && run.money >= rerollPrice(run) + 25) return { type: 'reroll' }
+  return { type: 'next' }
+}
+
+export function simulate(seed: number, style: Style, maxStage = 60, onStep?: (run: Run, action: Action) => void): Run {
   let run = startRun(seed)
-  run.guests = [...(style.start ?? [])]
-  if (run.guests.length || !style.buys) run = step(run, { type: 'next' })
-  while (!run.over && run.stage < maxStage) {
+  Object.assign(run, structuredClone(style.start ?? {}))
+  const act = (action: Action) => {
+    run = step(run, action)
+    onStep?.(run, action)
+  }
+  if (style.start || !style.buys) act({ type: 'next' })
+  // far more than any run needs, so a loop shows up as an error
+  for (let moves = 0; !run.over && run.stage < maxStage; moves++) {
+    if (moves > 50_000) throw new Error(`endless run with seed ${seed}`)
     const r = run.round
-    if (run.shop) run = step(run, shop(run, style))
-    else if (r.result) run = step(run, { type: 'next' })
-    else run = step(run, (r.turn === 0 && (drink(run) ?? cheat(run, style.limit))) || choose(viewFor(r, r.turn)))
-    onStep?.(run)
+    if (run.shop) act(shop(run, style))
+    else if (r.result) act({ type: 'next' })
+    else act((r.turn === 0 && ((style.buys && useStoss(run)) || drink(run) || cheat(run, style.limit))) || choose(viewFor(r, r.turn)))
   }
   return run
 }

@@ -2,6 +2,7 @@
   import { onDestroy } from 'svelte'
   import { type Texts } from '../i18n/de.ts'
   import { Game, type GameEvent } from '../ui/game.svelte.ts'
+  import Kiebitz from '../ui/Kiebitz.svelte'
   import Table from '../ui/Table.svelte'
   import { LESSONS } from './lessons.ts'
 
@@ -10,7 +11,7 @@
   let part: keyof typeof LESSONS = $state('basics')
   let at = $state(0)
   let game = $state.raw(open('basics'))
-  let wants = $derived(LESSONS[part].steps[at].wants)
+  let { wants, mood } = $derived(LESSONS[part].steps[at])
   let last = $derived(at === LESSONS[part].steps.length - 1)
 
   // its own game: nothing here is saved or counts for the record
@@ -33,10 +34,10 @@
 
 <div class="tutorial">
   <aside>
-    <h2>{t.tutorial.titles[part]}</h2>
-    <p aria-live="polite">{t.tutorial[part][at]}</p>
+    <div class="says" aria-live="polite"><Kiebitz {mood}>{t.tutorial[part][at]}</Kiebitz></div>
     <div class="actions">
       <button onclick={() => onEnd(false)}>{t.tutorial.skip}</button>
+      <h2>{t.tutorial.titles[part]}</h2>
       {#if !wants}
         <button class="primary" onclick={next}>{last && part === 'cheating' ? t.tutorial.done : t.tutorial.next}</button>
       {/if}
@@ -60,37 +61,50 @@
   .stage :global(header) {
     display: none;
   }
+  .stage :global(.table) {
+    grid-template-rows: auto 1fr auto auto;
+  }
   aside {
     min-height: 164px;
     display: flex;
     flex-direction: column;
     gap: 4px;
-    padding: 12px 16px;
-    background: var(--paper);
-    color: var(--ink);
+    padding: 8px 12px 0;
+    background: #0005;
   }
   h2 {
     margin: 0;
-    font: 700 18px/1.2 var(--display);
-  }
-  p {
-    margin: 0;
     flex: 1;
-    font-size: 15px;
-    line-height: 1.4;
+    font: 700 15px/1.2 var(--display);
+    color: var(--muted);
+    text-align: right;
+  }
+  .says {
+    flex: 1;
+  }
+  @media (max-height: 700px) {
+    aside {
+      padding-top: 2px;
+    }
+    .says {
+      --figure: 72px;
+      --bubble: 14px;
+    }
   }
   .actions {
     display: flex;
-    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
   }
   button {
     min-height: 44px;
+    padding: 4px 14px;
   }
   button:not(.primary) {
     background: none;
     border-color: transparent;
     box-shadow: none;
     padding-left: 0;
-    color: #6b4a2f;
+    color: var(--muted);
   }
 </style>

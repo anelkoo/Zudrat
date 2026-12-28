@@ -47,7 +47,7 @@ Es wird nicht mehr gezogen. Wer als Zweiter spielt, muss die erste mögliche Reg
 
 ### Rundenende
 
-- Wer 66 Punkte erreicht, gewinnt sofort. Im Prototyp automatisch, ohne Ansage.
+- Wer sein Ziel erreicht, gewinnt sofort, automatisch und ohne Ansage. Der Gegner braucht 66, du ab Stage 2 mehr (siehe REGELN.md).
 - Ist der Stock normal aufgebraucht und niemand hat 66, gewinnt der letzte Stich.
 - Hat jemand zugedreht und erreicht keine 66, gewinnt der andere.
 
@@ -82,7 +82,7 @@ Schummeln geht nur, wenn man selbst ausspielt, und vor der gespielten Karte. Jed
 
 - Die Farbe wird zu Beginn jeder Runde ausgelost und dem Spieler angezeigt.
 - Das Ass ist ein Duplikat, das echte Ass bleibt im Spiel. Die weggetauschte Karte ist für die Runde weg.
-- Sobald beide Exemplare offen gespielt wurden, egal von wem: zusätzlich +35 Verdacht.
+- Sobald das falsche und ein echtes Ass offen gespielt wurden, egal von wem: zusätzlich +35 Verdacht. Zwei echte Asse durch eine Stoßkarte sind erlaubt.
 - Nicht erlaubt, wenn der Spieler das echte Ass selbst auf der Hand hat.
 - Treffen beide gleichen Asse in einem Stich aufeinander, gewinnt das zuerst gespielte.
 
@@ -96,7 +96,7 @@ Schummeln geht nur, wenn man selbst ausspielt, und vor der gespielten Karte. Jed
 
 - Skala 0 bis 100, immer sichtbar. Bei 100 ist der Run sofort vorbei.
 - Kein Zufall: Die Kosten jedes Tricks stehen vor dem Einsatz am Button.
-- Formel: `Kosten × Aufmerksamkeit des Gegners` (1,0 in Stage 1, danach +0,15 pro Stage)
+- Formel: `Kosten × Aufmerksamkeit des Gegners` (1,0 in Stage 1, danach +0,12 pro Stage)
 - Pro ehrlich gespieltem Stich sinkt der Verdacht um 1. Ehrlich heißt: kein Trick seit dem letzten Stich.
 - Der Verdacht bleibt zwischen den Runden bestehen. Nach einem gewonnenen Match sinkt er um 30.
 
@@ -104,7 +104,7 @@ Schummeln geht nur, wenn man selbst ausspielt, und vor der gespielten Karte. Jed
 
 - Eine gewonnene Runde bringt `Siegpunkte × Einsatz`, eine verlorene kostet denselben Betrag.
 - Hat jemand zugedreht, wird der Betrag verdoppelt, in beide Richtungen.
-- Mit Geld kaufst du im Wirtshaus Stammgäste und Stamperl (siehe REGELN.md). Es entscheidet auch bei Gleichstand über den Rekord.
+- Mit Geld kaufst du im Wirtshaus Stammgäste, Stoßkarten, Gutscheine und Stamperl (siehe REGELN.md). Es entscheidet auch bei Gleichstand über den Rekord.
 
 ## Gegner im Prototyp
 
@@ -128,11 +128,21 @@ src/lib/engine/opponent.ts   Spielweise des Gegners
 src/lib/engine/config.ts     alle Balancing-Werte
 src/lib/engine/run.ts        Spielzustand, Verdacht und Ablauf
 src/lib/ui/                  Svelte-Komponenten
-src/lib/engine/foes.ts       Gegner der Stages und ihre Regeln
-src/lib/engine/guests.ts     Stammgäste und Stamperl
+src/lib/engine/foes.ts       30 Gegner, ihre Regeln als Daten, der Zyklus
+src/lib/engine/guests.ts     Stammgäste als Daten
+src/lib/engine/perks.ts      Ereignisse, Gewinne und dauerhafte Wirkungen
+src/lib/engine/stoss.ts      Zweiter Stoß (Verbrauchskarten)
+src/lib/engine/editions.ts   Editionen der Spielkarten
+src/lib/engine/vouchers.ts   Gutscheine
+src/lib/engine/drinks.ts     Stamperl
+src/lib/engine/shop.ts       Wirtshaus: Angebot, Preise, Kaufen
 art/                         Bilder und Zeichnungen für die Sprites
 src/**/*.test.ts             Vitest, neben dem Code
 ```
+
+### Neue Inhalte
+
+Gäste, Gegner, Stoßkarten, Editionen und Gutscheine sind Einträge in Tabellen. Ein neuer Eintrag braucht: die Daten, Texte in `de.ts` und `en.ts`, ein Bild und eine Prüfung im passenden Test (`EFFECTS` oder `RULES`). Fehlt etwas davon, schlagen Typprüfung oder Tests fehl. Die Engine fragt nie, wer gegenübersitzt, sondern nur die `Mods` der Runde.
 
 ## Reihenfolge
 
@@ -147,14 +157,15 @@ Besonders testen: Farb- und Stichzwang, Ansage ohne Stich, Wertung nach gescheit
 ## Stil
 
 - Pixelart: abgenutzter Holztisch, kariertes Tischtuch, warmes Wirtshauslicht, eigene Kartengrafik
-- Sprites liegen in `src/assets`, `npm run art` erzeugt sie aus `art/` neu. Gegner, Gäste und Stamperl sind gemalt, Bildkarten und Muster noch gezeichnet.
+- Sprites liegen in `src/assets`, `npm run art` erzeugt sie aus `art/` neu. Ein Teil der Gegner und Gäste und alle Stamperl sind gemalt. Der Rest ist gezeichnet: Porträts in `art/people.mjs`, Stoßkarten und Gutscheine in `art/things.mjs`. Ein gemaltes Bild geht vor, siehe MISSING_ART.md.
 - Gemalte Bilder (Figuren auf Magenta `#FF00FF`) holt `node art/import.mjs bild.jpg name` ins Raster nach `art/painted/`. Wer darauf ist, steht in `PAINTED` in `art/build.mjs`.
+- Hauptfigur ist der Kiebitz (`art/Kiebitz.svelte`, `src/lib/ui/Kiebitz.svelte`). Alles, was das Spiel erklärt, sagt er. Mehr dazu in PLAN.md.
 - Echtes Raster: feste Farben, keine Weichzeichnung, keine runden Ecken
 - Beim Zudrehen brüllt der Wirt groß am Bildschirm: **„ZUDREHT!“**, mit Faust am Tisch
 
 ### Bewusst nicht wie Balatro
 
-- Kein Chips-mal-Multiplikator
+- Der Multi vergrößert nur deine Schnapsen-Punkte auf dem Weg zum Ziel. Es gibt keine Handwertungen und keine Chips.
 - Das Wirtshaus öffnet nur nach einem gewonnenen Match, nicht nach jeder Runde. Statt Jokern sitzen Stammgäste am Tisch, sie gelten nur für den laufenden Run.
 - Kein CRT-Look, kein wirbelnder Hintergrund
 

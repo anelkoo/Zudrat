@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { type Card, DECK, type Rank, type Suit, beats, strictChoices } from './cards.ts'
 import { pick } from './rng.ts'
-import { type Player, type Round, canClose, canSwapJack, close, dealFrom, legalCards, play, score, stockSize, swapJack } from './round.ts'
+import { type Player, type Round, canClose, canSwapJack, cardBlock, close, dealFrom, legalCards, play, score, stockSize, swapJack } from './round.ts'
 import { type Action, newRun, step } from './run.ts'
 
 const SUIT: Record<string, Suit> = { h: 'heart', d: 'diamond', s: 'spade', c: 'club' }
@@ -43,10 +43,25 @@ test('following suit and winning is only forced once the stock is closed or empt
   expect(strictChoices(cs('dK cJ'), c('hK'), 'spade')).toEqual(cs('dK cJ'))
 })
 
+test('a card that may not be played says why', () => {
+  const answer = (hand: string, lead: string, card: string) => {
+    const r = round(hand, 'hK sQ dA cA c10', 'sA')
+    r.closed = { by: 1, otherScore: 0, otherTricks: 0 }
+    r.turn = 1
+    play(r, 1, id(lead))
+    return cardBlock(r, id(card))
+  }
+  expect(answer('hA hJ dJ sJ cJ', 'hK', 'hJ')).toBe('mustBeat')
+  expect(answer('hQ hJ dJ sJ cJ', 'hK', 'dJ')).toBe('mustFollow')
+  expect(answer('dK dQ dJ sJ cJ', 'hK', 'dJ')).toBe('mustTrump')
+  expect(answer('dK dQ dJ sJ cJ', 'hK', 'sJ')).toBeNull()
+  expect(answer('dK dQ dJ cJ cK', 'hK', 'dJ')).toBeNull()
+})
+
 test('a marriage without a trick counts later', () => {
   const r = round('hK hQ dA d10 cJ', 'hA hJ s10 sK dK', 'sJ', 'cA c10 cK')
   trick(r, 'hQ', 'hA')
-  expect(r.marriages).toEqual([{ player: 0, suit: 'heart', points: 20 }])
+  expect(r.marriages).toEqual([{ player: 0, suit: 'heart', points: 20, cards: [id('hQ'), id('hK')] }])
   expect(score(r, 0)).toBe(0)
   trick(r, 'dK', 'dA')
   expect(score(r, 0)).toBe(20 + 11 + 4)

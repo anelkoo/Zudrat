@@ -1,235 +1,294 @@
-import { expect, test } from 'vitest'
-import { DECK, type Rank, type Suit } from './cards.ts'
-import { CONFIG } from './config.ts'
-import { BOSSES, CURSES, type FoeId, REGULARS, isBoss, isFinalBoss, nextFoe } from './foes.ts'
+import { describe, expect, test } from 'vitest'
+import { CONFIG, isBossStage, isFinalStage, levelOf, rewardFor, targetFor } from './config.ts'
+import { CURSES, FOES, FOE_IDS, type FoeId } from './foes.ts'
 import { choose, viewFor } from './opponent.ts'
-import { canClose, canSwapJack, dealFrom, marriageValue, plainMods, score } from './round.ts'
-import { type Run, newRun, payout, ruleOf, step } from './run.ts'
+import { canClose, canSwapJack, legalCards, marriageValue, plainMods, points, score } from './round.ts'
+import { type Run, cycleAfter, dealRound, newRun, payout, startRun, step } from './run.ts'
+import { card, id, table } from './testing.ts'
 import { canTrick, trickCost, wouldCatch } from './tricks.ts'
 import { assertValidRun } from './validate.ts'
 
-const card = (suit: Suit, rank: Rank) => DECK.find((c) => c.suit === suit && c.rank === rank)!
-const cK = card('club', 'K')
-const cQ = card('club', 'Q')
-const hJ = card('heart', 'J')
-const dJ = card('diamond', 'J')
-const sJ = card('spade', 'J')
-const s10 = card('spade', '10')
-const top = [cK, cQ, hJ, dJ, sJ, card('heart', 'A'), card('spade', 'Q'), card('diamond', 'K'), card('club', 'J'), card('spade', 'K'), s10]
-
-/** Human leads with cK cQ hJ dJ sJ, spades are trump, the ace of clubs is up the sleeve. */
-const against = (foe: FoeId, change: Partial<Run> = {}): Run => ({
-  ...newRun(1),
-  foe,
-  met: ['sepp', foe],
-  round: dealFrom([...top, ...DECK.filter((c) => !top.includes(c))], 0, ['club']),
-  ...change,
-})
-/** Ends the stage and leaves the shop again. */
-function win(run: Run): Run {
-  run = { ...run, match: [3, 0], round: { ...run.round, result: { winner: 0, points: 1, reason: 'target', money: 10 } } }
-  return step(run, { type: 'next' })
+const HUMAN = 'cK cQ hJ dJ sJ'
+const OTHER = 'hA sQ dK cJ sK'
+/** A freshly dealt round against this opponent. Stage 4 is level 1. */
+function facing(foe: FoeId, change: Partial<Run> = {}): Run {
+  const run: Run = { ...newRun(1), stage: 4, foe, ...change }
+  dealRound(run)
+  return run
 }
-
-test('every third stage is a boss and nobody repeats before all others were there', () => {
-  let run = newRun(5)
-  for (let i = 0; i < 20; i++) {
-    run = win(run)
-    expect(isBoss(run.foe)).toBe(run.stage % 3 === 0)
-    assertValidRun(run)
-    run = step(run, { type: 'next' })
-    assertValidRun(run)
-  }
-  const seen = (group: readonly FoeId[]) => run.met.filter((foe) => group.includes(foe))
-  expect(new Set(seen(REGULARS).slice(0, 4)).size).toBe(4)
-  const bosses = seen(BOSSES)
-  // stages 3, 6, 9, 12, 15, 18
-  expect(new Set(bosses.slice(0, 6)).size).toBe(6)
-  expect(bosses.slice(0, 6).map(isFinalBoss)).toEqual([false, false, true, false, false, true])
-  expect(nextFoe({ s: 1 }, 2, ['sepp', 'drunk', 'granny', 'dean'])).toBe('gendarme')
-})
-
-test('beating a boss pays extra', () => {
-  expect(win(against('taxman')).money).toBe(CONFIG.bossReward)
-  expect(win(against('legend')).money).toBe(CONFIG.finalReward)
-  expect(win(against('granny')).money).toBe(0)
-})
-
-test('granny makes every trick dearer', () => {
-  for (const kind of ['peek', 'swap', 'ace'] as const)
-    expect(trickCost(against('granny'), kind, hJ.id)).toBe(Math.round(CONFIG.tricks[kind] * CONFIG.foes.granny))
-})
-
-test('the dean doubles tricks with a heart, given or taken', () => {
-  const run = against('dean')
-  const { peek, swap, ace } = CONFIG.tricks
-  expect([trickCost(run, 'peek'), trickCost(run, 'swap', dJ.id), trickCost(run, 'swap', hJ.id)]).toEqual([peek, swap, swap * 2])
-  expect([trickCost(run, 'ace', dJ.id), trickCost(run, 'ace', hJ.id)]).toEqual([ace, ace * 2])
-  run.round.aces = ['heart']
-  expect(trickCost(run, 'ace', dJ.id)).toBe(ace * 2)
-  // what the button says is what it costs
-  expect(step(run, { type: 'ace', card: dJ.id }).suspicion).toBe(ace * 2)
-  expect(wouldCatch({ ...run, suspicion: 60 }, 'ace', dJ.id)).toBe(true)
-})
-
-test('honest tricks do not calm the gendarme, not even with the priest', () => {
-  const lead = (run: Run) => step(step(run, { type: 'play', card: cK.id }), { type: 'play', card: card('club', 'J').id })
-  expect(lead(against('sepp', { suspicion: 50 })).suspicion).toBe(49)
-  expect(lead(against('gendarme', { suspicion: 50, guests: ['priest'] })).suspicion).toBe(50)
-})
-
-test('the farmer doubles the stake and starts one ahead', () => {
-  expect(payout(against('farmer'), true, 1, null)).toBe(20)
-  expect(payout(against('farmer'), false, 2, 0)).toBe(-80)
-  const run = win({ ...newRun(1), stage: 5, met: BOSSES.filter((foe) => foe !== 'farmer') })
-  expect(run).toMatchObject({ stage: 6, foe: 'farmer', match: [0, 1] })
-})
-
-test('the legend starts with points that count from the first trick', () => {
-  const run = step({ ...against('legend'), round: { ...against('legend').round, result: { winner: 0, points: 1, reason: 'target' } } }, { type: 'next' })
-  expect(run.round.mods.foeHead).toBe(CONFIG.foes.legend)
-  expect(score(run.round, 1)).toBe(0)
-  run.round.tricks.push({ leader: 1, winner: 1, cards: [cK, cQ] })
-  expect([score(run.round, 0), score(run.round, 1)]).toEqual([0, CONFIG.foes.legend + 7])
-})
-
-test('house rules only bind the human and change every round', () => {
-  const { round } = against('host')
-  expect([canClose(round, 0), canSwapJack(round, 0), marriageValue(round, 0, cK)]).toEqual([true, true, 20])
-  const withRule = (house: 'noClose' | 'noMarriage' | 'noTrump') => ({ ...round, mods: { ...plainMods(), house } })
-  expect(canClose(withRule('noClose'), 0)).toBe(false)
-  expect(marriageValue(withRule('noMarriage'), 0, cK)).toBe(0)
-  expect(canSwapJack(withRule('noTrump'), 0)).toBe(false)
-  expect(canTrick(against('host', { round: withRule('noTrump') }), 'swap', dJ.id)).toBe(false)
-  expect(viewFor({ ...withRule('noClose'), turn: 1 }, 1).canClose).toBe(true)
-
-  let run = against('host')
-  let last = null
-  for (let i = 0; i < 12; i++) {
-    run = step({ ...run, match: [0, 0], round: { ...run.round, result: { winner: 0, points: 1, reason: 'target' } } }, { type: 'next' })
-    expect(run.round.mods.house).not.toBeNull()
-    expect(run.round.mods.house).not.toBe(last)
-    last = run.round.mods.house
-  }
-})
-
-test('the drunk sometimes plays differently, but always legally and repeatably', () => {
-  let different = 0
-  let all = 0
-  for (let seed = 0; seed < 100; seed++) {
-    let run = newRun(seed)
-    while (!run.round.result) {
-      const view = viewFor(run.round, run.round.turn)
-      const move = choose(view)
-      if (run.round.turn === 1) {
-        const tipsy = choose({ ...view, tipsy: true })
-        expect(choose({ ...view, tipsy: true })).toEqual(tipsy)
-        if (tipsy.type === 'play') expect(view.legal.map((c) => c.id)).toContain(tipsy.card)
-        all++
-        if (JSON.stringify(tipsy) !== JSON.stringify(move)) different++
-      }
-      run = step(run, move)
-    }
-  }
-  expect(different / all).toBeGreaterThan(0.1)
-  expect(different / all).toBeLessThan(0.4)
-})
-
-/** Deals the next round against this opponent, 0:0 in the match. */
+/** The same rule, but with known cards. The human leads, spades are trump, the ace of clubs is up the sleeve. */
+const against = (foe: FoeId, change: Partial<Run> = {}): Run =>
+  table(HUMAN, OTHER, 's10', { foe, ...change }, { aces: ['club'], mods: { ...facing(foe, { stage: 1, ...change }).round.mods, hidden: [] } })
+const play = (run: Run, ...codes: string[]) => codes.reduce((r, code) => step(r, { type: 'play', card: id(code) }), run)
+/** The human leads and loses the trick. */
+const lose = (run: Run) => play(run, 'hJ', 'hA')
 const nextRound = (run: Run) =>
   step({ ...run, match: [0, 0], round: { ...run.round, result: { winner: 0, points: 1, reason: 'target' } } }, { type: 'next' })
-/** The human leads and loses the trick. */
-const lose = (run: Run) => step(step(run, { type: 'play', card: hJ.id }), { type: 'play', card: card('heart', 'A').id })
+/** Ends the stage and leaves the tavern again. */
+const win = (run: Run) => step(step({ ...run, match: [3, 1], round: { ...run.round, result: { winner: 0, points: 1, reason: 'target', money: 10 } } }, { type: 'next' }), { type: 'next' })
+const { peek, swap, ace } = CONFIG.tricks
 
-test('harder bosses wait until stage 6', () => {
-  const at = (stage: number) => new Set(Array.from({ length: 200 }, (_, s) => nextFoe({ s: s * 7919 }, stage, [])))
-  expect(at(3).size).toBe(6)
-  expect(at(6).size).toBe(10)
-  expect(at(9)).toEqual(new Set(['legend', 'krampus']))
+describe('the cycle of opponents', () => {
+  test('there are thirty, all different', () => {
+    expect(new Set(FOE_IDS).size).toBe(30)
+    expect(Object.keys(FOES).sort()).toEqual([...FOE_IDS].sort())
+  })
+
+  test('all thirty come before anybody comes back, then in a new order', () => {
+    let run = step(startRun(5), { type: 'next' })
+    const met: FoeId[] = [run.foe]
+    while (met.length < 90) {
+      run = win(run)
+      assertValidRun(run)
+      met.push(run.foe)
+    }
+    const rounds = [0, 30, 60].map((from) => met.slice(from, from + 30))
+    for (const cycle of rounds) expect(new Set(cycle).size).toBe(30)
+    expect(rounds[1]).not.toEqual(rounds[0])
+    for (let i = 1; i < met.length; i++) expect(met[i]).not.toBe(met[i - 1])
+  })
+
+  test('it goes on in the next run, and whoever was only announced stays in it', () => {
+    const first = win(win(step(startRun(8), { type: 'next' })))
+    const next = startRun(99, cycleAfter(first))
+    expect(next.foe).toBe(first.cycle[0])
+    expect(cycleAfter(next)).toEqual(first.cycle)
+    // given up in the tavern: the announced opponent has not played
+    const shop = step({ ...first, match: [3, 0], round: { ...first.round, result: { winner: 0, points: 1, reason: 'target', money: 0 } } }, { type: 'next' })
+    expect(cycleAfter(shop)[0]).toBe(shop.foe)
+    expect(startRun(1).foe).toBe('sepp')
+    expect(new Set([startRun(1).foe, ...startRun(1).cycle]).size).toBe(30)
+  })
 })
 
-test('the gossip raises suspicion with every lost trick and can end the run', () => {
-  expect(lose(against('gossip', { suspicion: 50 })).suspicion).toBe(50 - 1 + CONFIG.foes.gossip)
-  expect(lose(against('gossip', { suspicion: 98 })).over).toEqual({ reason: 'caught', by: 'gossip' })
-  expect(lose(against('sepp', { suspicion: 50 })).suspicion).toBe(49)
+test('stages get harder: more points needed, stronger rules, bosses every third', () => {
+  expect(targetFor(1)).toBe(CONFIG.target)
+  for (let stage = 1; stage < 40; stage++) expect(targetFor(stage + 1)).toBeGreaterThan(targetFor(stage))
+  expect([1, 2, 3, 4, 6, 9].map(levelOf)).toEqual([0, 0, 1, 1, 2, 4])
+  expect([2, 3, 6, 9].map(isBossStage)).toEqual([false, true, true, true])
+  expect([3, 9].map(isFinalStage)).toEqual([false, true])
+  expect([1, 3, 9].map(rewardFor)).toEqual([0, CONFIG.bossReward, CONFIG.finalReward])
+  const run = facing('sepp', { stage: 6 })
+  expect([viewFor(run.round, 0).target, viewFor(run.round, 1).target]).toEqual([targetFor(6), CONFIG.target])
 })
 
-test('the taxman wants money for every cheat', () => {
-  expect(step(against('taxman'), { type: 'peek' }).money).toBe(-CONFIG.foes.taxman)
-})
-
-test('the detective blocks another trick every round', () => {
-  let run = against('detective')
-  let last = null
-  for (let i = 0; i < 8; i++) {
-    run = nextRound(run)
-    const { banned } = run.round.mods
-    expect(banned).not.toBeNull()
-    expect(banned).not.toBe(last)
-    run.round.turn = 0
-    for (const { id } of run.round.hands[0]) expect(canTrick(run, banned!, id)).toBe(false)
-    last = banned
-  }
-})
-
-test('the undertaker hides two cards of the hand, the forester kills a suit', () => {
-  const { round } = nextRound(against('undertaker'))
-  expect(round.mods.hidden).toHaveLength(CONFIG.foes.undertaker)
-  expect(round.hands[0].map((c) => c.id)).toEqual(expect.arrayContaining(round.mods.hidden))
-  const woods = nextRound(against('forester')).round
-  expect(woods.mods.deadSuit).not.toBeNull()
-  woods.mods.deadSuit = 'heart'
-  woods.tricks.push({ leader: 0, winner: 0, cards: [hJ, dJ] }, { leader: 1, winner: 1, cards: [card('heart', 'A'), sJ] })
-  expect([score(woods, 0), score(woods, 1)]).toEqual([2, 13])
-})
-
-test('at the customs tens count nothing for the human, tithe or not', () => {
-  for (const guests of [[], ['tither']] as const) {
-    const { round } = nextRound(against('customs', { guests: [...guests] }))
-    round.tricks.push({ leader: 0, winner: 0, cards: [s10, dJ] }, { leader: 1, winner: 1, cards: [card('club', '10'), sJ] })
-    expect([score(round, 0), score(round, 1)]).toEqual([2, 12])
-  }
-})
-
-test('the mayor sends one guest away for the round', () => {
-  const alone = nextRound(against('mayor', { guests: ['crowd'] }))
-  expect(alone.round.mods).toMatchObject({ away: 'crowd', head: 0 })
-  const two = nextRound(against('mayor', { guests: ['crowd', 'earlybird'] }))
-  expect(two.round.mods.head).toBe(two.round.mods.away === 'crowd' ? CONFIG.guests.earlybird : CONFIG.guests.crowd)
-  const free = against('mayor', { guests: ['waitress'] })
-  expect(trickCost(free, 'peek')).toBe(0)
-  free.round.mods.away = 'waitress'
-  expect(trickCost(free, 'peek')).toBe(CONFIG.tricks.peek)
-  expect(nextRound(against('mayor')).round.mods.away).toBeNull()
-  // back in time for the tavern
-  expect(win(alone).round.mods.away).toBeNull()
-})
-
-test('with the notary the human needs more points, the opponent does not', () => {
-  const { round } = nextRound(against('notary'))
-  const { target } = round.mods
-  expect(target).toBe(CONFIG.foes.notary)
-  expect([viewFor(round, 0).target, viewFor(round, 1).target]).toEqual([target, CONFIG.target])
-  const near = against('notary')
-  near.round.mods.target = target
-  near.round.marriages.push({ player: 0, suit: 'club', points: 60 })
-  near.round.tricks.push({ leader: 0, winner: 0, cards: [card('diamond', 'Q'), card('heart', 'Q')] })
-  // 66 now, 76 after the next trick
-  expect(near.round.result).toBeNull()
-  const won = step(step({ ...near, round: { ...near.round, hands: [[s10, dJ], [hJ, sJ]] } }, { type: 'play', card: s10.id }), { type: 'play', card: hJ.id })
-  expect(won.round.result).toMatchObject({ winner: 0, reason: 'target' })
-})
-
-test('krampus uses another rule every round', () => {
-  let run = against('krampus', { guests: ['priest'] })
-  const seen = new Set<FoeId>()
-  for (let i = 0; i < 60; i++) {
-    const last = run.round.mods.curse
-    run = nextRound(run)
-    expect(run.round.mods.curse).not.toBe(last)
-    expect(ruleOf(run)).toBe(run.round.mods.curse)
+/** One check per opponent, the type makes sure that nobody is forgotten. */
+const RULES: Record<FoeId, () => void> = {
+  sepp: () => expect(facing('sepp', { stage: 1 }).round.mods).toEqual(plainMods()),
+  drunk: () => {
+    expect([1, 4, 9].map((stage) => facing('drunk', { stage }).round.mods.tipsy)).toEqual([2, 3, 6])
+    let different = 0
+    let all = 0
+    for (let seed = 0; seed < 60; seed++) {
+      let run = newRun(seed)
+      while (!run.round.result) {
+        const view = viewFor(run.round, run.round.turn)
+        const move = choose(view)
+        if (run.round.turn === 1) {
+          const tipsy = choose({ ...view, tipsy: 3 })
+          expect(choose({ ...view, tipsy: 3 })).toEqual(tipsy)
+          if (tipsy.type === 'play') expect(view.legal.map((c) => c.id)).toContain(tipsy.card)
+          all++
+          if (JSON.stringify(tipsy) !== JSON.stringify(move)) different++
+        }
+        run = step(run, move)
+      }
+    }
+    expect(different / all).toBeGreaterThan(0.1)
+    expect(different / all).toBeLessThan(0.4)
+  },
+  granny: () => expect(trickCost(against('granny'), 'peek')).toBe(Math.round(peek * 1.25)),
+  dean: () => {
+    const run = against('dean')
+    expect([trickCost(run, 'peek'), trickCost(run, 'swap', id('dJ')), trickCost(run, 'swap', id('hJ'))]).toEqual([peek, swap, swap * 1.5])
+    run.round.aces = ['heart']
+    expect(trickCost(run, 'ace', id('dJ'))).toBe(Math.round(ace * 1.5))
+    expect(step(run, { type: 'ace', card: id('dJ') }).suspicion).toBe(Math.round(ace * 1.5))
+    expect(wouldCatch({ ...run, suspicion: 65 }, 'ace', id('dJ'))).toBe(true)
+  },
+  gendarme: () => {
+    expect(lose(against('sepp', { suspicion: 50 })).suspicion).toBe(49)
+    expect(lose(against('gendarme', { suspicion: 50, guests: ['priest'] })).suspicion).toBe(50)
+  },
+  host: () => {
+    let run = facing('host')
+    const seen = new Set<string>()
+    for (let i = 0; i < 12; i++) {
+      const last = run.round.mods.house
+      run = nextRound(run)
+      expect(run.round.mods.house).not.toBe(last)
+      seen.add(run.round.mods.house!)
+    }
+    expect(seen.size).toBe(3)
+    const { round } = table(HUMAN, OTHER, 's10')
+    expect([canClose(round, 0), canSwapJack(round, 0), marriageValue(round, 0, card('cK'))]).toEqual([true, true, 20])
+    const withRule = (house: 'noClose' | 'noMarriage' | 'noTrump') => ({ ...round, mods: { ...plainMods(), house } })
+    expect(canClose(withRule('noClose'), 0)).toBe(false)
+    expect(marriageValue(withRule('noMarriage'), 0, card('cK'))).toBe(0)
+    expect(canSwapJack(withRule('noTrump'), 0)).toBe(false)
+    expect(canTrick(table(HUMAN, OTHER, 's10', {}, withRule('noTrump')), 'swap', id('dJ'))).toBe(false)
+    // it does not bind the opponent
+    expect(viewFor({ ...withRule('noClose'), turn: 1 }, 1).canClose).toBe(true)
+  },
+  detective: () => {
+    let run = facing('detective')
+    for (let i = 0; i < 6; i++) {
+      const last = run.round.mods.banned
+      run = nextRound(run)
+      expect(run.round.mods.banned).not.toBe(last)
+      run.round.turn = 0
+      for (const c of run.round.hands[0]) expect(canTrick(run, run.round.mods.banned!, c.id)).toBe(false)
+    }
+  },
+  gossip: () => {
+    const by = against('gossip').round.mods.gossip
+    expect(by).toBe(2)
+    expect(lose(against('gossip', { suspicion: 50 })).suspicion).toBe(50 - 1 + by)
+    expect(lose(against('gossip', { suspicion: 99 })).over).toEqual({ reason: 'caught', by: 'gossip' })
+  },
+  taxman: () => expect(step(against('taxman'), { type: 'peek' }).money).toBe(-5),
+  undertaker: () => {
+    const { round } = facing('undertaker')
+    expect(round.mods.hidden).toHaveLength(2)
+    expect(round.hands[0].map((c) => c.id)).toEqual(expect.arrayContaining(round.mods.hidden))
+  },
+  forester: () => {
+    const run = against('forester')
+    expect(run.round.mods.deadSuit).not.toBeNull()
+    run.round.mods.deadSuit = 'heart'
+    run.round.tricks.push({ leader: 0, winner: 0, cards: [card('hJ'), card('dJ')] }, { leader: 1, winner: 1, cards: [card('hA'), card('sJ')] })
+    expect([score(run.round, 0), score(run.round, 1)]).toEqual([2, 13])
+  },
+  farmer: () => {
+    expect([payout(against('farmer'), true, 1, null), payout(against('farmer'), false, 2, 0)]).toEqual([20, -80])
+    const before = facing('sepp', { stage: 2, cycle: ['farmer'] })
+    expect(win(before)).toMatchObject({ stage: 3, foe: 'farmer', match: [0, 1] })
+    expect(startRun(1, ['farmer'])).toMatchObject({ foe: 'farmer', match: [0, 0] })
+  },
+  customs: () => {
+    // tens are worth nothing, with or without the tithe
+    for (const guests of [[], ['tither']] as const) {
+      const { round } = facing('customs', { guests: [...guests] })
+      round.tricks.push({ leader: 0, winner: 0, cards: [card('s10'), card('dJ')] }, { leader: 1, winner: 1, cards: [card('c10'), card('sJ')] })
+      expect([score(round, 0), score(round, 1)]).toEqual([2, 12])
+    }
+  },
+  mayor: () => {
+    expect(facing('mayor', { guests: ['crowd'] }).round.mods).toMatchObject({ away: 'crowd', head: 0 })
+    expect(facing('mayor').round.mods.away).toBeNull()
+    expect(facing('mayor', { guests: ['pickpocket'] }).round.aces).toHaveLength(1)
+    expect(trickCost(against('mayor', { guests: ['waitress'] }), 'peek')).toBe(peek)
+    expect(win(facing('mayor', { guests: ['crowd'] })).round.mods.away).toBeNull()
+  },
+  notary: () => {
+    const { round } = facing('notary')
+    expect([viewFor(round, 0).target, viewFor(round, 1).target]).toEqual([Math.round(targetFor(4) * 1.12), CONFIG.target])
+  },
+  legend: () => {
+    const { round } = against('legend')
+    expect(score(round, 1)).toBe(0)
+    round.tricks.push({ leader: 1, winner: 1, cards: [card('cK'), card('cQ')] })
+    expect(score(round, 1)).toBe(4 + 7)
+  },
+  krampus: () => {
+    let run = facing('krampus', { guests: ['priest'] })
+    const seen = new Set<FoeId>()
+    for (let i = 0; i < 150; i++) {
+      const last = run.round.mods.curse
+      run = nextRound(run)
+      expect(run.round.mods.curse).not.toBe(last)
+      assertValidRun(run)
+      seen.add(run.round.mods.curse!)
+    }
+    expect(seen).toEqual(new Set(CURSES))
+  },
+  butcher: () => {
+    // a cheap trick that others leave alone
+    const run = play(table('cJ dJ hJ cQ dQ', 'sJ hK dK hQ sQ', 's10'), 'cJ')
+    const view = viewFor(run.round, 1)
+    const taken = (style: 'normal' | 'greedy') => (choose({ ...view, style }) as { card: number }).card
+    expect(taken('normal')).not.toBe(id('sJ'))
+    expect(taken('greedy')).toBe(id('sJ'))
+    expect(facing('butcher').round.mods).toMatchObject({ style: 'greedy', foeHead: 8 })
+  },
+  teacher: () => {
+    const run = step(against('teacher'), { type: 'peek' })
+    expect(run.suspicion).toBe(peek)
+    expect(trickCost(run, 'swap', id('dJ'))).toBe(swap * 1.5)
+  },
+  baker: () => {
+    let run = facing('baker')
+    for (let i = 0; i < 4; i++) {
+      expect(run.round.turn).toBe(1)
+      run = nextRound(run)
+    }
+  },
+  postman: () => {
+    const { round } = facing('postman')
+    expect(round.hands.map((h) => h.length)).toEqual([5, 6])
+    expect(round.mods.foeTarget).toBe(71)
+  },
+  bandmaster: () => {
+    const { round } = facing('bandmaster')
+    round.hands = [[card('hK'), card('hQ')], [card('cK'), card('cQ')]]
+    round.trump = 'spade'
+    round.turn = 1
+    expect(marriageValue(round, 1, card('cK'))).toBe(30)
+    round.turn = 0
+    expect(marriageValue(round, 0, card('hK'))).toBe(20)
+  },
+  hunter: () => {
+    const run = table('cJ dJ hJ cQ dQ', 'sA sK hK dK hQ', 'cA')
+    const view = { ...viewFor({ ...run.round, turn: 1 }, 1), trump: 'spade' as const, ownScore: 40, canSwapJack: false, marriages: {} }
+    expect(choose({ ...view, style: 'normal' }).type).toBe('play')
+    expect(choose({ ...view, style: 'closer' }).type).toBe('close')
+    expect(facing('hunter').round.mods.style).toBe('closer')
+  },
+  guide: () => {
+    const { round } = facing('guide')
+    expect(viewFor(round, 1).target).toBe(60)
+    expect(viewFor(round, 0).otherTarget).toBe(60)
+  },
+  registrar: () => expect(marriageValue(against('registrar').round, 0, card('cK'))).toBe(15),
+  hofrat: () => {
+    const run = play(against('hofrat', { guests: ['smith'] }), 'sJ', 'dK')
+    expect(run.round.tricks[0].winner).toBe(0)
+    expect(points(run.round, 0)).toBe(0)
+    expect(run.round.bonus.add).toBe(0)
+  },
+  watchman: () => {
+    const run = against('watchman')
+    expect(trickCost(run, 'peek')).toBe(peek)
+    run.round.tricks.length = 3
+    expect(trickCost(run, 'peek')).toBe(peek * 1.5)
+  },
+  magician: () => {
+    let run = facing('magician', { stage: 9 })
+    run.round.mods.target = run.round.mods.foeTarget = 999
+    const { trump } = run.round
+    while (run.round.tricks.length < 2) run = step(run, { type: 'play', card: legalCards(run.round, run.round.turn)[0].id })
+    expect(run.round.trump).not.toBe(trump)
+    expect(run.round.trumpCard!.suit).toBe(run.round.trump)
     assertValidRun(run)
-    seen.add(ruleOf(run))
-  }
-  expect(seen).toEqual(new Set(CURSES))
+  },
+  cobbler: () => {
+    const { round } = against('cobbler')
+    round.tricks.push({ leader: 0, winner: 0, cards: [card('cA'), card('cJ')] })
+    round.bonus = { points: 0, add: 0, mult: 2 }
+    // only three quarters of the Multi above 1
+    expect(score(round, 0)).toBe(Math.floor(13 * 1.75))
+  },
+  witch: () => {
+    const { round } = facing('witch')
+    round.turn = 1
+    expect(viewFor(round, 1).otherHand).toHaveLength(5)
+    expect(viewFor(facing('sepp').round, 1).otherHand).toBeNull()
+    // leads the ten, because the ace is not in the other hand
+    const run = table('hJ dJ cJ cQ dQ', 'h10 dK cK hK c10', 's10', {}, { turn: 1, closed: { by: 1, otherScore: 0, otherTricks: 0 } })
+    const view = viewFor(run.round, 1)
+    expect(choose({ ...view, style: 'spy', otherHand: run.round.hands[0] })).toEqual({ type: 'play', card: id('h10') })
+  },
+}
+describe('every opponent plays by the rule in the text', () => {
+  test.each(FOE_IDS)('%s', (foe) => RULES[foe]())
 })
