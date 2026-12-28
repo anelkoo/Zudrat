@@ -56,15 +56,35 @@ test.each([
   expect((await new Saver(slots).load()).run).toEqual(a)
 })
 
-test('a version 1 save goes on with an empty table', async () => {
+test.each([1, 2])('a version %i save goes on against Sepp', async (version) => {
   let run = newRun(3)
   while (!run.round.result) run = advance(run)
-  const { guests, drinks, freeTrick, shop, ...old } = structuredClone(run) as any
-  const { mods, ...round } = old.round
-  const data = JSON.stringify({ ...old, round: { ...round, sleeve: null, result: { ...round.result, money: undefined } } })
+  const { foe, met, guests, drinks, freeTrick, shop, ...first } = structuredClone(run) as any
+  const { mods, aces, cheated, ...round } = first.round
+  const { tipsy, foeHead, house, ...oldMods } = mods
+  const old =
+    version === 1
+      ? { ...first, turnTricks: [], round: { ...round, sleeve: null, result: { ...round.result, money: undefined } } }
+      : { ...first, guests, drinks, freeTrick, shop, turnTricks: [], round: { ...round, mods: oldMods } }
+  const data = JSON.stringify(old)
   const slots = memory()
-  slots.data.set('run-a', { version: 1, seq: 7, data, sum: checksum(`1|7|${data}`) })
+  slots.data.set('run-a', { version, seq: 7, data, sum: checksum(`${version}|7|${data}`) })
+  run.round.aces = ['heart']
   expect(await new Saver(slots).load()).toEqual({ run, broken: false })
+})
+
+test('an old save keeps a false ace that is already out', async () => {
+  const run = newRun(3) as any
+  const { round } = run
+  round.sleeve = [round.hands[0][0]]
+  round.hands[0][0] = { id: 20, suit: 'heart', rank: 'A' }
+  delete round.aces
+  delete round.cheated
+  const data = JSON.stringify({ ...run, guests: ['pickpocket'], turnTricks: ['ace'] })
+  const slots = memory()
+  slots.data.set('run-a', { version: 2, seq: 1, data, sum: checksum(`2|1|${data}`) })
+  const { run: loaded } = await new Saver(slots).load()
+  expect(loaded!.round).toMatchObject({ aces: ['diamond'], cheated: ['ace'] })
 })
 
 test('two broken slots are reported and the record stays', async () => {

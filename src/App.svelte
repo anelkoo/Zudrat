@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { CONFIG } from './lib/engine/config.ts'
+  import { isBoss } from './lib/engine/foes.ts'
   import { matchWinner, startRun } from './lib/engine/run.ts'
   import { type Run } from './lib/engine/run.ts'
   import { euro, languageOf, textsFor } from './lib/i18n/index.ts'
@@ -60,6 +62,8 @@
   }
 
   function start() {
+    // giving up a run counts too
+    if (game && !game.run.over) keepRecord(game.run)
     const run = startRun(crypto.getRandomValues(new Int32Array(1))[0])
     newRecord = askNew = false
     notice = null
@@ -69,7 +73,11 @@
 
   function onChange(run: Run) {
     saver?.save(run)
-    if (!run.over || !isBetter(run, record)) return
+    if (run.over) keepRecord(run)
+  }
+
+  function keepRecord(run: Run) {
+    if (!isBetter(run, record)) return
     record = { stage: run.stage, money: run.money }
     newRecord = true
     slots?.put('record', $state.snapshot(record)).catch(() => (saveFailed = true))
@@ -143,7 +151,7 @@
     <div class="shade">
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="over-title">
         <h2 id="over-title">{over.reason === 'caught' ? t.overCaught : t.overLost}</h2>
-        <p>{over.reason === 'caught' ? t.overBy[over.by] : t.overLostText}</p>
+        <p>{over.reason === 'caught' ? t.overBy[over.by] : t.overLostText(t.foes[game.run.foe].name)}</p>
         <p class="total">{t.recordLine(game.run.stage, euro(game.run.money))}</p>
         <p class="record">
           {newRecord ? t.newRecord : record ? `${t.record}: ${t.recordLine(record.stage, euro(record.money))}` : ''}
@@ -166,7 +174,10 @@
           {t.gamePoints(result.points)}, {euro(result.money!, true)}
         </p>
         <p>{t.match} {game.run.match[0]} : {game.run.match[1]}</p>
-        {#if matchWinner(game.run) === 0}<p>{t.matchWon(game.run.stage + 1)}</p>{/if}
+        {#if matchWinner(game.run) === 0}
+          {#if isBoss(game.run.foe)}<p>{t.bossBeaten(euro(CONFIG.bossReward))}</p>{/if}
+          <p>{t.matchWon(game.run.stage + 1)}</p>
+        {/if}
         <!-- svelte-ignore a11y_autofocus -->
         <button class="primary" autofocus onclick={() => game!.act({ type: 'next' })}>{t.next}</button>
       </div>

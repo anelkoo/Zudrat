@@ -1,7 +1,8 @@
 import { sameFace } from './cards.ts'
 import { CONFIG } from './config.ts'
+import { type FoeId, HOUSE_RULES, isBoss, nextFoe } from './foes.ts'
 import { type DrinkAction, type DrinkId, type GuestId, type Shop, type ShopAction, doDrink, doShop, has, openShop } from './guests.ts'
-import { type Rng, next } from './rng.ts'
+import { type Rng, next, pick } from './rng.ts'
 import { type Player, type Round, close, deal, other, plainMods, play, playedCards, swapJack } from './round.ts'
 import { type Trick, type TrickKind, doTrick, doubleAceCost } from './tricks.ts'
 
@@ -18,6 +19,10 @@ export type Action =
 export interface Run {
   rng: Rng
   stage: number
+  /** The opponent of this stage, in the shop already the next one. */
+  foe: FoeId
+  /** Everybody faced so far, the current one last. */
+  met: FoeId[]
   money: number
   /** Match points in this stage. */
   match: [number, number]
@@ -27,8 +32,6 @@ export interface Run {
   suspicion: number
   /** How often each trick was used in this run. */
   used: Record<TrickKind, number>
-  /** Tricks already used in the current turn. */
-  turnTricks: TrickKind[]
   /** No trick used since the last completed trick at the table. */
   honest: boolean
   /** In the order they were bought. */
@@ -48,13 +51,14 @@ export function newRun(seed: number): Run {
   return {
     rng,
     stage: 1,
+    foe: 'sepp',
+    met: ['sepp'],
     money: 0,
     match: [0, 0],
     forehand,
     round: deal(rng, forehand),
     suspicion: 0,
     used: { peek: 0, swap: 0, ace: 0 },
-    turnTricks: [],
     honest: true,
     guests: [],
     drinks: [],
@@ -75,7 +79,7 @@ export function startRun(seed: number): Run {
 export function payout(run: Run, won: boolean, points: number, closer: Player | null): number {
   const { gambler, daredevil } = CONFIG.guests
   const closing = closer === null ? 1 : won && closer === 0 && has(run, 'daredevil') ? daredevil : CONFIG.closeFactor
-  const stake = points * CONFIG.stake * closing * run.round.mods.stake
+  const stake = points * CONFIG.stake * closing * run.round.mods.stake * (run.foe === 'farmer' ? CONFIG.foes.farmer.stake : 1)
   if (!won) return -stake
   return stake * (has(run, 'gambler') && run.suspicion >= gambler.from ? gambler.factor : 1)
 }
@@ -117,10 +121,9 @@ function playCard(run: Run, p: Player, id: number) {
   const double = card?.rank === 'A' && playedCards(r).some((c) => sameFace(c, card))
   const before = r.tricks.length
   play(r, p, id)
-  if (p === 0) run.turnTricks = []
   if (double) raise(run, doubleAceCost(run), 'doubleAce')
   if (r.tricks.length > before) {
-    if (run.honest && !double) calm(run, has(run, 'priest') ? CONFIG.guests.priest : CONFIG.honestTrick)
+    if (run.honest && !double && run.foe !== 'gendarme') calm(run, has(run, 'priest') ? CONFIG.guests.priest : CONFIG.honestTrick)
     if (r.tricks.at(-1)!.winner === 0 && has(run, 'apprentice')) run.money += CONFIG.guests.apprentice
     run.honest = true
   }
@@ -155,8 +158,11 @@ function goOn(run: Run) {
   if (!run.shop) {
     if (!run.round.result) throw new Error('round is still running')
     if (matchWinner(run) === 0) {
+      if (isBoss(run.foe)) run.money += CONFIG.bossReward
       run.stage++
-      run.match = [0, 0]
+      run.foe = nextFoe(run.rng, run.stage, run.met)
+      run.met.push(run.foe)
+      run.match = [0, run.foe === 'farmer' ? CONFIG.foes.farmer.matchPoints : 0]
       const { share, max } = CONFIG.guests.banker
       if (has(run, 'banker')) run.money += Math.min(max, Math.max(0, Math.floor(run.money * share)))
       openShop(run)
@@ -165,15 +171,18 @@ function goOn(run: Run) {
   }
   run.shop = null
   run.forehand = other(run.forehand)
-  run.round = deal(run.rng, run.forehand)
+  const lastRule = run.round.mods.house
+  run.round = deal(run.rng, run.forehand, has(run, 'pickpocket') ? CONFIG.guests.aces : 1)
   const { loafer, tither, earlybird, crowd, couple } = CONFIG.guests
   run.round.mods = {
     ...plainMods(),
     ranks: { ...(has(run, 'loafer') && { J: loafer }), ...(has(run, 'tither') && { '10': tither }) },
     head: (has(run, 'earlybird') ? earlybird : 0) + (has(run, 'crowd') ? crowd * run.guests.length : 0),
     marriage: has(run, 'couple') ? couple : 1,
+    tipsy: run.foe === 'drunk',
+    foeHead: run.foe === 'legend' ? CONFIG.foes.legend : 0,
+    house: run.foe === 'host' ? pick(run.rng, HOUSE_RULES.filter((rule) => rule !== lastRule)) : null,
   }
   if (has(run, 'seer')) run.round.peeked = [run.round.stock[0].id]
-  run.turnTricks = []
   run.honest = true
 }

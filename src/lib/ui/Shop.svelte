@@ -1,11 +1,13 @@
 <script lang="ts">
   import { CONFIG } from '../engine/config.ts'
+  import { isBoss } from '../engine/foes.ts'
   import { DRINKS, GUESTS, type GuestId, canShop, rerollPrice, sellPrice } from '../engine/guests.ts'
   import { type Texts } from '../i18n/de.ts'
   import { euro } from '../i18n/index.ts'
   import { type Game } from './game.svelte.ts'
   import Glass from './Glass.svelte'
   import Guest from './Guest.svelte'
+  import Opponent from './Opponent.svelte'
 
   let { game, t, onMenu }: { game: Game; t: Texts; onMenu: () => void } = $props()
 
@@ -97,6 +99,12 @@
   </div>
 
   <footer>
+    {#if !shop.free}
+      <div class="next">
+        <span><Opponent mood={0} foe={run.foe} /></span>
+        <p>{t.shop.nextFoe}{isBoss(run.foe) ? ` (${t.boss})` : ''}: <strong>{t.foes[run.foe].name}</strong><br />{t.foes[run.foe].text}</p>
+      </div>
+    {/if}
     <button class={{ primary: !shop.free || run.guests.length > 0 }} onclick={() => game.act({ type: 'next' })}>
       {shop.free ? (run.guests.length ? t.shop.start : t.shop.leaveFree) : t.shop.leave(run.stage)}
     </button>
@@ -240,6 +248,19 @@
   footer {
     padding: 8px 16px max(12px, env(safe-area-inset-bottom));
     background: #0005;
+  }
+  .next {
+    display: grid;
+    grid-template-columns: 52px 1fr;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+  .next span {
+    height: 52px;
+  }
+  .next strong {
+    color: var(--gold);
   }
   footer button {
     width: 100%;

@@ -1,7 +1,7 @@
 import { CONFIG } from '../engine/config.ts'
 import { type Texts } from './de.ts'
 
-const { guests: G, drinks: D } = CONFIG
+const { guests: G, drinks: D, foes: F } = CONFIG
 const percent = (x: number) => Math.round(x * 100)
 
 export const en: Texts = {
@@ -29,6 +29,7 @@ export const en: Texts = {
   letters: { A: 'A', '10': '10', K: 'K', Q: 'Q', J: 'J' },
   yourHand: 'Your cards',
   hintPick: 'Your turn. Tap a card.',
+  hintAnswer: 'Your turn. Tricks only work when you lead.',
   hintPlay: 'Tap again to play it.',
   hintMarriage: (points) => `Tap again to declare ${points}.`,
   hintDouble: 'This ace has already been on the table. People will notice!',
@@ -39,7 +40,7 @@ export const en: Texts = {
   jack: 'Swap jack',
   tricks: { peek: 'Peek', swap: 'Change trump', ace: 'Ace up sleeve' },
   trickNeedsCard: 'Lift a card first.',
-  aceSeen: (extra) => `This ace has already been played. Playing it again costs an extra +${extra}. Tap again if you still want it.`,
+  aceSeen: (extra) => `The real ace has already been played. Playing yours costs an extra +${extra}. Tap again if you still want it.`,
   trickCaught: 'This gets you thrown out! Tap again if you still want it.',
   roundWon: 'Round won',
   roundLost: 'Round lost',
@@ -48,6 +49,7 @@ export const en: Texts = {
   gamePoints: (n) => (n === 1 ? '1 game point' : `${n} game points`),
   next: 'Continue',
   matchWon: (stage) => `Match won. On to stage ${stage}, where the opponent watches more closely.`,
+  bossBeaten: (money) => `Boss beaten: ${money} extra.`,
   overCaught: 'Thrown out',
   overLost: 'Match lost',
   overBy: {
@@ -56,7 +58,7 @@ export const en: Texts = {
     ace: 'Caught with the ace up your sleeve.',
     doubleAce: 'The same ace was on the table twice.',
   },
-  overLostText: 'The opponent won the match.',
+  overLostText: (foe) => `Lost to: ${foe}.`,
   tricksUsed: 'Tricks used',
   again: 'Play again',
   menu: 'Menu',
@@ -88,7 +90,24 @@ export const en: Texts = {
     leave: (stage) => `On to stage ${stage}`,
     leaveFree: 'Start without one',
     start: 'Let’s go',
+    nextFoe: 'Up next',
     close: 'Close',
+  },
+  boss: 'Boss',
+  foes: {
+    sepp: { name: 'Sepp', text: 'Plays by the book.' },
+    drunk: { name: 'The Drunk', text: 'Plays about every third card without looking.' },
+    granny: { name: 'Granny', text: `Notices everything: tricks cost ${percent(F.granny - 1)}% more suspicion.` },
+    dean: { name: 'The Dean', text: 'Tricks that involve a heart cost double suspicion.' },
+    gendarme: { name: 'The Gendarme', text: 'Honest tricks do not lower suspicion.' },
+    host: { name: 'The Innkeeper', text: 'A different house rule every round.' },
+    farmer: { name: 'The Rich Farmer', text: `Double stakes, and a head start of ${F.farmer.matchPoints} game point.` },
+    legend: { name: 'The Legend', text: `Has ${F.legend} extra points from the first trick on, in every round.` },
+  },
+  house: {
+    noClose: 'House rule: nobody closes the stock.',
+    noMarriage: 'House rule: declarations do not count.',
+    noTrump: 'House rule: hands off the trump card.',
   },
   free: 'free',
   drinkAgain: 'Tap again to drink it.',
@@ -144,13 +163,13 @@ export const en: Texts = {
       'You reached 66. That is two game points and 40 € for you. Three game points win the match.',
     ],
     cheating: [
-      'Playing honestly will not get you far, so you cheat. Every trick raises suspicion, and at 100 you are thrown out.',
+      'Playing honestly will not get you far, so you cheat. Each trick works once per round, when you lead. It raises suspicion, and at 100 you are thrown out.',
       '"Peek" shows you the next card in the stock. It stays visible until someone draws it.',
       'Lift the jack of diamonds and tap "Change trump". It trades places with the open card, and diamonds become trump.',
-      'Lift the jack of clubs and tap "Ace up sleeve". It disappears and you get the ace of clubs. This works once per round.',
+      'The button shows which ace is up your sleeve, here clubs. Lift the jack of clubs and tap "Ace up sleeve": it disappears and you get the ace.',
       'Play your false ace of clubs.',
-      'Bad luck: the opponent had the real one. If the same ace is on the table twice, that costs 35 extra suspicion.',
-      'An honest trick lowers suspicion by 1, a won match by 30. The opponent watches more closely with every stage.',
+      'Bad luck: the opponent had the real one. The same ace twice on the table costs 35 extra. That makes 100, and you are thrown out. Luckily this was only practice.',
+      'An honest trick lowers suspicion by 1, a won match by 30. Every stage brings another opponent, and they all watch more and more closely.',
     ],
   },
   quotes: {

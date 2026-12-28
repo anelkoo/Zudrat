@@ -7,7 +7,7 @@
   import { canClose, canSwapJack, closePreview, marriageValue, playedCards, score, stockSize } from '../engine/round.ts'
   import { type Action, payout } from '../engine/run.ts'
   import { type DrinkId, canDrink, drinkNeedsCard } from '../engine/guests.ts'
-  import { type TrickKind, aceAlreadyPlayed, canTrick, doubleAceCost, trickCost, wouldCatch } from '../engine/tricks.ts'
+  import { type TrickKind, aceAlreadyPlayed, canTrick, sleeveAce, doubleAceCost, trickCost, wouldCatch } from '../engine/tricks.ts'
   import { type Texts } from '../i18n/de.ts'
   import { euro } from '../i18n/index.ts'
   import CardView from './CardView.svelte'
@@ -46,6 +46,10 @@
   })
   // only cards from the top without a gap are peeked, so the last one is the newest
   let peeked = $derived(round.stock.filter((c) => round.peeked.includes(c.id)))
+  let ace = $derived(sleeveAce(run))
+  // shown even while the real one in the hand blocks it
+  let inSleeve = $derived(ace ?? round.aces[0])
+  let rule = $derived(round.mods.house ? t.house[round.mods.house] : run.foe === 'sepp' ? '' : t.foes[run.foe].text)
   let preview = $derived(closePreview(round, 0))
 
   let root: HTMLElement
@@ -81,10 +85,10 @@
       const how = ready ? t.drinkAgain : drinkNeedsCard(askedDrink) && !selected ? t.drinkNeedsCard : t.drinkNotNow
       return `${t.drinks[askedDrink].name}: ${t.drinks[askedDrink].text} ${how}`
     }
-    if (isTrick(asking) && wouldCatch(run, asking)) return t.trickCaught
+    if (isTrick(asking) && wouldCatch(run, asking, selected?.id)) return t.trickCaught
     if (asking) return t.aceSeen(doubleAceCost(run))
     if (!game.myTurn) return round.result || run.over || game.shown ? '' : t.hintWait
-    if (!selected) return run.freeTrick ? t.freeTrickReady : t.hintPick
+    if (!selected) return round.lead ? t.hintAnswer : run.freeTrick ? t.freeTrickReady : t.hintPick
     const card = selected
     if (card.rank === 'A' && playedCards(round).some((c) => sameFace(c, card))) return t.hintDouble
     const points = marriageValue(round, 0, card)
@@ -110,6 +114,10 @@
   const canUse = (card: Card) =>
     game.myTurn && (run.drinks.some((d) => drinkNeedsCard(d) && canDrink(run, d, card.id)) || canTrick(run, 'swap', card.id) || canTrick(run, 'ace', card.id))
 
+  function price(kind: TrickKind): string {
+    const cost = trickCost(run, kind, selected?.id)
+    return cost ? `+${cost}` : t.free
+  }
   const trickReady = (kind: TrickKind) => game.myTurn && canTrick(run, kind, selected?.id)
   const trickPossible = (kind: TrickKind) => game.myTurn && (kind === 'peek' ? trickReady(kind) : hand.some((c) => canTrick(run, kind, c.id)))
 
@@ -117,7 +125,7 @@
     if (!trickReady(kind)) return
     const action: Action = kind === 'peek' ? { type: kind } : { type: kind, card: selected!.id }
     if (!allow(action)) return
-    const risky = wouldCatch(run, kind) || (kind === 'ace' && aceAlreadyPlayed(run, selected!))
+    const risky = wouldCatch(run, kind, selected?.id) || (kind === 'ace' && aceAlreadyPlayed(run, ace!))
     if (risky && asking !== kind) asking = kind
     else {
       if (kind !== 'peek') selectedId = null
@@ -155,7 +163,8 @@
   </header>
 
   <section class="opponent" aria-label={t.opponent}>
-    <div class="portrait"><Opponent mood={game.mood} /></div>
+    <div class="portrait"><Opponent mood={game.mood} foe={run.foe} /></div>
+    <p class="foe"><strong>{t.foes[run.foe].name}</strong> {rule}</p>
     <p class={['quote', { empty: !game.quote }]} aria-live="polite">{game.quoteText(t)}</p>
     <div class={['backs', { seen: round.mods.showHand }]}>
       {#each round.hands[1] as card (card.id)}<CardView card={round.mods.showHand ? card : null} {t} />{/each}
@@ -209,12 +218,12 @@
     <div class="tricks">
       {#each KINDS as kind (kind)}
         <button
-          class={['trick', { danger: trickPossible(kind) && wouldCatch(run, kind), armed: asking === kind }]}
+          class={['trick', { danger: trickPossible(kind) && wouldCatch(run, kind, selected?.id), armed: asking === kind }]}
           disabled={!trickReady(kind)}
           title={trickPossible(kind) && !trickReady(kind) ? t.trickNeedsCard : undefined}
           onclick={() => tapTrick(kind)}
         >
-          {t.tricks[kind]}<small>{trickCost(run, kind) ? `+${trickCost(run, kind)}` : t.free}</small>
+          {t.tricks[kind]}<small>{price(kind)}{#if kind === 'ace' && inSleeve}<span class="suit" role="img" aria-label={t.suits[inSleeve]}><SuitIcon suit={inSleeve} /></span>{/if}</small>
         </button>
       {/each}
     </div>
@@ -390,8 +399,17 @@
     column-gap: 12px;
     padding: 8px 16px 0;
   }
+  .foe {
+    margin: 0 0 4px;
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  .foe strong {
+    font: 700 15px/1.2 var(--display);
+    color: var(--gold);
+  }
   .portrait {
-    grid-row: span 2;
+    grid-row: span 3;
     width: min(28cqw, 15cqh);
     height: min(28cqw, 15cqh);
   }
@@ -603,6 +621,14 @@
     font-size: 13px;
     font-weight: 400;
   }
+  .suit {
+    display: inline-flex;
+    margin-left: 5px;
+    padding: 2px;
+    vertical-align: middle;
+    background: var(--paper);
+    border-radius: 4px;
+  }
   .danger {
     background: var(--danger);
     border-color: var(--warn);
@@ -641,7 +667,31 @@
     padding-top: 16px;
     min-height: calc(var(--cw) * 1.5 + 16px);
   }
-  @container (height < 520px) {
+  @container (height < 640px) {
+    .foe {
+      order: -1;
+      grid-column: 1 / -1;
+      margin-bottom: 2px;
+      font-size: 12px;
+    }
+    .portrait {
+      grid-row: span 2;
+    }
+    .moves button {
+      padding: 4px 8px;
+      font-size: 13px;
+    }
+    .hint {
+      font-size: 13px;
+    }
+    .tricks {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .trick {
+      padding: 2px;
+      font-size: 12px;
+    }
     .scores {
       gap: 4px;
     }

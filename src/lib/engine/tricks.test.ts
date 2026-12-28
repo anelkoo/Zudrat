@@ -2,9 +2,9 @@ import { expect, test } from 'vitest'
 import { DECK, type Rank, type Suit } from './cards.ts'
 import { CONFIG } from './config.ts'
 import { viewFor } from './opponent.ts'
-import { type Round, dealFrom } from './round.ts'
+import { type Round, dealFrom, marriageValue } from './round.ts'
 import { type Run, newRun, step } from './run.ts'
-import { aceAlreadyPlayed, canTrick, trickCost, wouldCatch } from './tricks.ts'
+import { aceAlreadyPlayed, canTrick, sleeveAce, trickCost, wouldCatch } from './tricks.ts'
 
 const card = (suit: Suit, rank: Rank) => DECK.find((c) => c.suit === suit && c.rank === rank)!
 const [hA, h10, hK, hJ] = (['A', '10', 'K', 'J'] as const).map((r) => card('heart', r))
@@ -13,10 +13,10 @@ const [cQ, cJ] = (['Q', 'J'] as const).map((r) => card('club', r))
 const sK = card('spade', 'K')
 const s10 = card('spade', '10')
 
-/** Human leads. Human: hK dQ cQ cJ hJ. Opponent: hA h10 dJ dK sK. Open trump: s10. */
+/** Human leads, with the ace of hearts up the sleeve. Human: hK dQ cQ cJ hJ. Opponent: hA h10 dJ dK sK. Open trump: s10. */
 function setup(change: Partial<Run> = {}): Run {
   const top = [hK, dQ, cQ, cJ, hJ, hA, h10, dJ, dK, sK, s10]
-  const round: Round = dealFrom([...top, ...DECK.filter((c) => !top.includes(c))], 0)
+  const round: Round = dealFrom([...top, ...DECK.filter((c) => !top.includes(c))], 0, ['heart'])
   return { ...newRun(1), round, ...change }
 }
 
@@ -35,12 +35,17 @@ test('the trump swap trades the hand card and changes the trump suit', () => {
   expect(run.round.hands[0]).toHaveLength(5)
 })
 
-test('several different tricks in one turn add up, the same one only works once', () => {
+test('several different tricks in one turn add up, each works once per round', () => {
   let run = step(setup(), { type: 'peek' })
   run = step(run, { type: 'swap', card: dQ.id })
   run = step(run, { type: 'ace', card: hJ.id })
   expect(run.suspicion).toBe(CONFIG.tricks.peek + CONFIG.tricks.swap + CONFIG.tricks.ace)
   expect(() => step(run, { type: 'peek' })).toThrow()
+  // still used up in the next turn, there would be another card to peek at
+  run = step(run, { type: 'play', card: s10.id })
+  run = step(run, { type: 'play', card: sK.id })
+  expect(run.round).toMatchObject({ turn: 0, lead: null })
+  expect(run.round.hands[0].flatMap((c) => (['peek', 'swap', 'ace'] as const).filter((k) => canTrick(run, k, c.id)))).toEqual([])
   expect(run.used).toEqual({ peek: 1, swap: 1, ace: 1 })
 })
 
@@ -56,7 +61,9 @@ test('the second identical ace costs extra and that trick does not calm anyone d
   let run = step(setup(), { type: 'play', card: hK.id })
   run = step(run, { type: 'play', card: hA.id })
   run = step(run, { type: 'play', card: dJ.id })
-  expect(aceAlreadyPlayed(run, hJ)).toBe(true)
+  run = step(run, { type: 'play', card: dQ.id })
+  expect(run.round.turn).toBe(0)
+  expect(aceAlreadyPlayed(run, 'heart')).toBe(true)
   run = step(run, { type: 'ace', card: hJ.id })
   const ace = run.round.hands[0].find((c) => c.rank === 'A' && c.suit === 'heart')!
   const before = run.suspicion
@@ -74,10 +81,53 @@ test('it counts just the same when the opponent plays the real ace second', () =
   expect(run.round.tricks[0].winner).toBe(0)
 })
 
+test('no cheating while answering a card', () => {
+  const run = setup()
+  Object.assign(run.round, { lead: hA, turn: 0 })
+  run.round.hands[1].shift()
+  expect((['peek', 'swap', 'ace'] as const).map((k) => canTrick(run, k, dQ.id))).toEqual([false, false, false])
+})
+
+test('the sleeve holds an ace of a drawn suit, whatever card is given for it', () => {
+  const run = step(setup(), { type: 'ace', card: cQ.id })
+  expect(run.round.hands[0].filter((c) => c.rank === 'A')).toEqual([{ id: 20, suit: 'heart', rank: 'A' }])
+  expect(run.round).toMatchObject({ sleeve: [cQ], aces: [] })
+  const suits = new Set(Array.from({ length: 60 }, (_, seed) => newRun(seed).round.aces.join()))
+  expect(suits).toEqual(new Set(['heart', 'diamond', 'spade', 'club']))
+})
+
+test('no ace from the sleeve while the real one is in the hand', () => {
+  const run = setup()
+  run.round.hands[0][0] = hA
+  run.round.hands[1][0] = hK
+  expect(sleeveAce(run)).toBe(null)
+  expect(canTrick(run, 'ace', hJ.id)).toBe(false)
+})
+
+test('the trump swap needs another suit and three cards in the stock', () => {
+  const run = setup()
+  run.round.hands[0][0] = sK
+  run.round.hands[1][4] = hK
+  expect(canTrick(run, 'swap', sK.id)).toBe(false)
+  expect(canTrick(run, 'swap', dQ.id)).toBe(true)
+  run.round.stock.length = 2
+  expect(canTrick(run, 'swap', dQ.id)).toBe(true)
+  run.round.stock.length = 1
+  expect(canTrick(run, 'swap', dQ.id)).toBe(false)
+})
+
+test('declared points stay when the trump changes', () => {
+  const run = setup()
+  run.round.marriages.push({ player: 0, suit: 'spade', points: 40 })
+  const after = step(run, { type: 'swap', card: dQ.id })
+  expect(after.round.marriages).toEqual(run.round.marriages)
+  expect(marriageValue(after.round, 0, cQ)).toBe(0)
+})
+
 test('an ace that is only the open trump card does not count as played', () => {
   const run = setup()
   run.round.trumpCard = card('spade', 'A')
-  expect(aceAlreadyPlayed(run, sK)).toBe(false)
+  expect(aceAlreadyPlayed(run, 'spade')).toBe(false)
 })
 
 test('an honest trick lowers suspicion, one after cheating does not', () => {
@@ -131,5 +181,5 @@ test('the opponent sees neither the sleeve nor the id of a false ace', () => {
   const run = step(setup(), { type: 'ace', card: hJ.id })
   const view = viewFor(step(run, { type: 'play', card: 20 }).round, 1)
   expect(view.lead).toEqual({ suit: 'heart', rank: 'A' })
-  expect(JSON.stringify(view)).not.toMatch(/sleeve|peeked/)
+  expect(JSON.stringify(view)).not.toMatch(/sleeve|peeked|aces/)
 })

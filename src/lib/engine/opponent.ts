@@ -18,6 +18,7 @@ export interface View {
   canClose: boolean
   canSwapJack: boolean
   drunk: boolean
+  tipsy: boolean
 }
 export type Move = { type: 'play'; card: number } | { type: 'close' } | { type: 'jack' }
 
@@ -39,6 +40,7 @@ export function viewFor(r: Round, p: Player): View {
     canClose: canClose(r, p),
     canSwapJack: canSwapJack(r, p),
     drunk: p === 1 && r.mods.drunk,
+    tipsy: p === 1 && r.mods.tipsy,
   }
 }
 
@@ -47,7 +49,8 @@ const play = (c: Card): Move => ({ type: 'play', card: c.id })
 
 export function choose(v: View): Move {
   // any legal card, but always the same one for the same table, so a reopened game goes on identically
-  if (v.drunk) return play(v.legal[(v.played.length * 7 + v.hand[0].id) % v.legal.length])
+  const whim = v.played.length * 7 + v.hand[0].id
+  if (v.drunk || (v.tipsy && whim % 3 === 0)) return play(v.legal[whim % v.legal.length])
   const known = [...v.hand, ...v.played, ...(v.trumpCard ? [v.trumpCard] : []), ...(v.lead ? [v.lead] : [])]
   const unseen = DECK.filter((c) => !known.some((k) => sameFace(k, c)))
   const isTrump = (c: Face) => c.suit === v.trump

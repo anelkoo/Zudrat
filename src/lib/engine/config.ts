@@ -9,12 +9,26 @@ export const CONFIG = {
   minStock: 3,
   caughtAt: 100,
   /** Suspicion each trick costs in stage 1. */
-  tricks: { peek: 6, swap: 12, ace: 15 },
+  tricks: { peek: 10, swap: 30, ace: 25 },
   doubleAce: 35,
   /** Everything gets this much more expensive per stage. */
   attentionPerStage: 0.15,
   honestTrick: 1,
   matchWon: 30,
+
+  /** Every third stage is against a boss. */
+  bossEvery: 3,
+  /** Money for beating a boss. */
+  bossReward: 25,
+  foes: {
+    /** Tricks cost this many times the suspicion. */
+    granny: 1.5,
+    /** The same for tricks that involve a heart. */
+    dean: 2,
+    farmer: { stake: 2, matchPoints: 1 },
+    /** Starting points in every round. */
+    legend: 10,
+  },
 
   maxGuests: 10,
   maxDrinks: 2,

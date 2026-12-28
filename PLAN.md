@@ -9,9 +9,9 @@ Ergänzt die Spielregeln aus der CLAUDE.md. Wo sich beide widersprechen, gilt di
 
 ### Run
 
-- Ein Run besteht aus endlosen Stages. Eine Stage ist ein Match bis 3 Siegpunkte, immer gegen denselben Gegner.
+- Ein Run besteht aus endlosen Stages. Eine Stage ist ein Match bis 3 Siegpunkte. In jeder sitzt ein anderer Gegner mit eigener Regel, jede 3. ist ein Boss (siehe REGELN.md).
 - Der Run endet bei Verdacht 100 oder wenn der Gegner das Match gewinnt.
-- Rekord: höchste Stage, bei Gleichstand das Geld.
+- Rekord: höchste Stage, bei Gleichstand das Geld. Abgebrochene Runs zählen mit.
 - Geld startet bei 0, darf negativ werden. Einsatz fix 10 pro Siegpunkt, Zudrehen verdoppelt.
 - Der Endbildschirm zeigt genutzte Tricks und den Grund für das Ende.
 

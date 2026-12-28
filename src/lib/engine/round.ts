@@ -1,6 +1,8 @@
-import { type Card, DECK, type Rank, type Suit, VALUE, beats, sameFace, strictChoices } from './cards.ts'
+import { type Card, DECK, type Rank, SUITS, type Suit, VALUE, beats, sameFace, strictChoices } from './cards.ts'
 import { CONFIG } from './config.ts'
+import { type HouseRule } from './foes.ts'
 import { type Rng, shuffle } from './rng.ts'
+import { type TrickKind } from './tricks.ts'
 
 /** 0 is the human, 1 the opponent. */
 export type Player = 0 | 1
@@ -20,7 +22,7 @@ export interface RoundResult {
   /** What it did to the human's money. Set by run.ts. */
   money?: number
 }
-/** What guests and drinks change in this round. Everything here is about the human. */
+/** What guests, drinks and the opponent's own rule change in this round. */
 export interface Mods {
   /** Extra points for cards the human wins. Only for counting, never for who takes the trick. */
   ranks: Partial<Record<Rank, number>>
@@ -34,6 +36,11 @@ export interface Mods {
   cheats: number
   showHand: boolean
   drunk: boolean
+  /** The opponent plays about every third card without looking. */
+  tipsy: boolean
+  /** Extra points once the opponent has a trick. */
+  foeHead: number
+  house: HouseRule | null
 }
 export const plainMods = (): Mods => ({
   ranks: {},
@@ -44,6 +51,9 @@ export const plainMods = (): Mods => ({
   cheats: 0,
   showHand: false,
   drunk: false,
+  tipsy: false,
+  foeHead: 0,
+  house: null,
 })
 export interface Round {
   hands: [Card[], Card[]]
@@ -63,10 +73,14 @@ export interface Round {
   peeked: number[]
   /** The cards that vanished when an ace came out. */
   sleeve: Card[]
+  /** Suits of the aces that are still up the sleeve. */
+  aces: Suit[]
+  /** Tricks already used in this round, each works once. For the ace, see aces. */
+  cheated: TrickKind[]
   mods: Mods
 }
 
-export function dealFrom(deck: readonly Card[], forehand: Player): Round {
+export function dealFrom(deck: readonly Card[], forehand: Player, aces: Suit[] = []): Round {
   const hands: [Card[], Card[]] = [[], []]
   hands[forehand] = deck.slice(0, 5)
   hands[other(forehand)] = deck.slice(5, 10)
@@ -84,11 +98,15 @@ export function dealFrom(deck: readonly Card[], forehand: Player): Round {
     result: null,
     peeked: [],
     sleeve: [],
+    aces,
+    cheated: [],
     mods: plainMods(),
   }
 }
 
-export const deal = (rng: Rng, forehand: Player): Round => dealFrom(shuffle(rng, DECK), forehand)
+/** aces is how many the human has up the sleeve, each in another suit. */
+export const deal = (rng: Rng, forehand: Player, aces = 1): Round =>
+  dealFrom(shuffle(rng, DECK), forehand, shuffle(rng, SUITS).slice(0, aces))
 
 export const tricksWon = (r: Round, p: Player) => r.tricks.filter((t) => t.winner === p).length
 
@@ -101,23 +119,23 @@ export function score(r: Round, p: Player): number {
   if (!own.length) return 0
   const extra = (rank: Rank) => (p === 0 ? (r.mods.ranks[rank] ?? 0) : 0)
   const cards = own.flatMap((t) => t.cards).reduce((sum, c) => sum + VALUE[c.rank] + extra(c.rank), 0)
-  return (p === 0 ? r.mods.head : 0) + cards + r.marriages.filter((m) => m.player === p).reduce((sum, m) => sum + m.points, 0)
+  return (p === 0 ? r.mods.head : r.mods.foeHead) + cards + r.marriages.filter((m) => m.player === p).reduce((sum, m) => sum + m.points, 0)
 }
 
 export const stockSize = (r: Round) => r.stock.length + (r.trumpCard ? 1 : 0)
 export const isStrict = (r: Round) => r.closed !== null || stockSize(r) === 0
 export const isLeading = (r: Round, p: Player) => !r.result && r.turn === p && !r.lead
 
-const stockUsable = (r: Round, p: Player) => isLeading(r, p) && !r.closed && stockSize(r) >= CONFIG.minStock
+export const stockUsable = (r: Round, p: Player) => isLeading(r, p) && !r.closed && stockSize(r) >= CONFIG.minStock
 
 export function legalCards(r: Round, p: Player): Card[] {
   if (r.result || r.turn !== p) return []
   return r.lead && isStrict(r) ? strictChoices(r.hands[p], r.lead, r.trump) : r.hands[p]
 }
 
-export const canClose = stockUsable
+export const canClose = (r: Round, p: Player) => stockUsable(r, p) && r.mods.house !== 'noClose'
 
-export const canSwapJack = (r: Round, p: Player) => stockUsable(r, p) && jackOf(r, p) !== undefined
+export const canSwapJack = (r: Round, p: Player) => stockUsable(r, p) && r.mods.house !== 'noTrump' && jackOf(r, p) !== undefined
 const jackOf = (r: Round, p: Player) => r.hands[p].find((c) => sameFace(c, { suit: r.trump, rank: 'J' }))
 
 const pointsAgainst = (otherScore: number, otherTricks: number) => (otherScore >= CONFIG.schneider ? 1 : otherTricks ? 2 : 3)
@@ -131,7 +149,7 @@ export function closePreview(r: Round, p: Player) {
 
 /** Points for leading this card together with its partner, or 0. */
 export function marriageValue(r: Round, p: Player, card: Card): number {
-  if (!isLeading(r, p) || (card.rank !== 'K' && card.rank !== 'Q')) return 0
+  if (!isLeading(r, p) || r.mods.house === 'noMarriage' || (card.rank !== 'K' && card.rank !== 'Q')) return 0
   const partner = { suit: card.suit, rank: card.rank === 'K' ? 'Q' : 'K' } as const
   if (!r.hands[p].some((c) => sameFace(c, partner))) return 0
   return (card.suit === r.trump ? 40 : 20) * (p === 0 ? r.mods.marriage : 1)

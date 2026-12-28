@@ -19,7 +19,7 @@ const top = [hK, hQ, hJ, c10, dJ, card('heart', 'A'), card('spade', 'J'), card('
 /** Human leads with hK hQ hJ c10 dJ, spades are trump. */
 const setup = (change: Partial<Run> = {}): Run => ({
   ...newRun(1),
-  round: dealFrom([...top, ...DECK.filter((c) => !top.includes(c))], 0),
+  round: dealFrom([...top, ...DECK.filter((c) => !top.includes(c))], 0, ['heart']),
   ...change,
 })
 const guests = (...list: GuestId[]) => setup({ guests: list })
@@ -90,12 +90,14 @@ test('guests change what tricks cost', () => {
 })
 
 test('the pickpocket brings a second ace, but of another suit', () => {
-  const next = (run: Run) => ({ ...run, turnTricks: [] })
-  const alone = next(step(setup(), { type: 'ace', card: hJ.id }))
-  expect(canTrick(alone, 'ace', dJ.id)).toBe(false)
-  let run = next(step(guests('pickpocket'), { type: 'ace', card: hJ.id }))
-  expect(canTrick(run, 'ace', hQ.id)).toBe(false)
-  run = next(step(run, { type: 'ace', card: dJ.id }))
+  expect(step(inShop(), { type: 'next' }).round.aces).toHaveLength(1)
+  const { aces } = step(inShop({ guests: ['pickpocket'] }), { type: 'next' }).round
+  expect(new Set(aces).size).toBe(2)
+  let run = setup()
+  run.round.aces = ['heart', 'club']
+  run = step(run, { type: 'ace', card: hJ.id })
+  run = step(run, { type: 'ace', card: dJ.id })
+  expect(run.round.hands[0].filter((c) => c.rank === 'A').map((c) => c.suit)).toEqual(['heart', 'club'])
   expect(canTrick(run, 'ace', c10.id)).toBe(false)
   assertValidRun(run)
 })

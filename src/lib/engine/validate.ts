@@ -1,5 +1,6 @@
 import { type Card, DECK, SUITS, sameFace } from './cards.ts'
 import { CONFIG } from './config.ts'
+import { FOE_IDS, HOUSE_RULES } from './foes.ts'
 import { DRINK_IDS, GUEST_IDS } from './guests.ts'
 import { type Run } from './run.ts'
 
@@ -17,7 +18,8 @@ export function assertValidRun(run: Run) {
   const numbers = [run.rng.s, run.stage, run.money, ...run.match, run.suspicion, run.used.peek, run.used.swap, run.used.ace]
   if (!numbers.every(Number.isInteger)) fail('number')
   if (run.stage < 1 || run.suspicion < 0 || run.suspicion > CONFIG.caughtAt || run.match.length !== 2) fail('range')
-  if (![0, 1].includes(run.forehand) || typeof run.honest !== 'boolean' || !Array.isArray(run.turnTricks)) fail('run')
+  if (![0, 1].includes(run.forehand) || typeof run.honest !== 'boolean') fail('run')
+  if (![run.foe, ...run.met].every((foe) => FOE_IDS.includes(foe))) fail('foe')
   if (run.over && run.over.reason !== 'lost' && run.over.reason !== 'caught') fail('over')
 
   if (run.guests.length > CONFIG.maxGuests || new Set(run.guests).size !== run.guests.length) fail('guests')
@@ -26,7 +28,9 @@ export function assertValidRun(run: Run) {
   if (typeof run.freeTrick !== 'boolean' || (run.shop && !Number.isInteger(run.shop.rerolls))) fail('shop')
 
   const r = run.round
-  if (![r.mods.head, r.mods.stake, r.mods.points, r.mods.cheats].every(Number.isInteger)) fail('mods')
+  if (![r.mods.head, r.mods.stake, r.mods.points, r.mods.cheats, r.mods.foeHead].every(Number.isInteger)) fail('mods')
+  if (r.mods.house !== null && !HOUSE_RULES.includes(r.mods.house)) fail('house rule')
+  if (!Array.isArray(r.cheated) || !r.aces.every((suit) => SUITS.includes(suit)) || new Set(r.aces).size !== r.aces.length) fail('sleeve')
   if (!SUITS.includes(r.trump) || ![0, 1].includes(r.turn) || r.hands.length !== 2) fail('round')
   if (r.trumpCard && r.trumpCard.suit !== r.trump) fail('trump')
   if (r.tricks.some((t) => ![0, 1].includes(t.winner) || t.cards.length !== 2)) fail('tricks')
