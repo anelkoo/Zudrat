@@ -4,7 +4,7 @@ import { GUEST_IDS } from './guests.ts'
 import { emit, total } from './perks.ts'
 import { type Rng, pick } from './rng.ts'
 import { type Run, calm } from './run.ts'
-import { drawGuests, seatsOf } from './shop.ts'
+import { drawGuests, seatGuest, seatsOf } from './shop.ts'
 
 interface StossDef {
   price: number
@@ -110,7 +110,7 @@ export const STOSS = define({
   invite: {
     price: 25,
     block: (run) => (run.guests.length >= seatsOf(run) ? 'tableFull' : GUEST_IDS.length === run.guests.length ? 'gone' : null),
-    use: (run) => void run.guests.push(drawGuests(run, 1)[0]),
+    use: (run) => seatGuest(run, drawGuests(run, 1)[0]),
   },
   confess: { price: 14, block: (run) => (run.suspicion ? null : 'noSuspicion'), use: (run) => calm(run, 30) },
 })

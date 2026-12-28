@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { EDITION_IDS, type EditionId, VALUE, falseAce } from './cards.ts'
 import { CONFIG } from './config.ts'
+import { GUEST_IDS } from './guests.ts'
 import { choose, viewFor } from './opponent.ts'
 import { type Round, canSwapJack, legalCards, marriageValue, points, score } from './round.ts'
 import { type Run, step } from './run.ts'
@@ -248,4 +249,15 @@ test('the pocket has room for two', () => {
   run.shop!.stoss = ['gild']
   expect(run.stoss).toHaveLength(pocketOf(run))
   expect(canShop(run, { type: 'buyStoss', stoss: 'gild' })).toBe(false)
+})
+
+test('an invited guest is no longer on offer, so nobody sits there twice', () => {
+  for (let seed = 0; seed < 40; seed++) {
+    const run = shop(setup('invite', { rng: { s: seed } }))
+    // everybody is on offer
+    run.shop!.guests = [...GUEST_IDS]
+    const { guests, shop: after } = use(run)
+    expect(after!.guests).not.toContain(guests[0])
+    expect(after!.guests).toHaveLength(GUEST_IDS.length - 1)
+  }
 })

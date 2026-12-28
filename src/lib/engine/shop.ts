@@ -48,6 +48,12 @@ export function drawGuests(run: Run, count: number, only: (guest: GuestId) => bo
   return out
 }
 
+/** Somebody sits down, and is no longer on offer. Everybody exists once. */
+export function seatGuest(run: Run, guest: GuestId) {
+  run.guests.push(guest)
+  if (run.shop) run.shop.guests = run.shop.guests.filter((g) => g !== guest)
+}
+
 export function openShop(run: Run, free = false) {
   const left = VOUCHER_IDS.filter((v) => !run.vouchers.includes(v))
   run.shop = { free, guests: [], drinks: [], stoss: [], voucher: free || !left.length ? null : pick(run.rng, left), rerolls: 0 }
@@ -97,9 +103,9 @@ export function doShop(run: Run, action: ShopAction) {
   switch (action.type) {
     case 'buyGuest':
       run.money -= guestPrice(run, action.guest)
-      run.guests.push(action.guest)
+      seatGuest(run, action.guest)
       // only one of the free ones may stay
-      shop.guests = shop.free ? [] : shop.guests.filter((g) => g !== action.guest)
+      if (shop.free) shop.guests = []
       break
     case 'sellGuest':
       run.guests = run.guests.filter((g) => g !== action.guest)

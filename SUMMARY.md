@@ -28,7 +28,7 @@ Alle Regeln und Zahlen stehen in [REGELN.md](REGELN.md), Entscheidungen in [DECI
 
 ## Was geprüft ist
 
-- 238 Tests: jeder Gast, jeder Gegner, jede Stoßkarte, jede Edition, jeder Gutschein, der Zyklus über 90 Gegner, doppelte Karten, 6 Handkarten, Speichern und Laden.
+- 239 Tests: jeder Gast, jeder Gegner, jede Stoßkarte, jede Edition, jeder Gutschein, der Zyklus über 90 Gegner, doppelte Karten, 6 Handkarten, Speichern und Laden.
 - 150 simulierte Runs, nach jedem Zug auf gültigen Zustand geprüft, dazu über 1500 Runs für die Balance: kein Absturz, keine Endlosschleife.
 - 40 Runs über die echte Oberfläche durchgetippt (Chromium, 360 × 640 bis 412 × 892), mit Neuladen mitten im Spiel, dazu das ganze Tutorial in Deutsch und Englisch.
 
