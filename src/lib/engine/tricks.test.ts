@@ -2,8 +2,8 @@ import { expect, test } from 'vitest'
 import { DECK, type Rank, type Suit, falseAce } from './cards.ts'
 import { CONFIG } from './config.ts'
 import { viewFor } from './opponent.ts'
-import { type Round, dealFrom, marriageValue } from './round.ts'
-import { type Run, newRun, step } from './run.ts'
+import { type Mods, type Round, dealFrom, marriageValue } from './round.ts'
+import { type Run, giftCalm, newRun, step } from './run.ts'
 import { aceAlreadyPlayed, canTrick, sleeveAce, trickBlock, trickCost, wouldCatch } from './tricks.ts'
 
 const card = (suit: Suit, rank: Rank) => DECK.find((c) => c.suit === suit && c.rank === rank)!
@@ -207,4 +207,76 @@ test('a blocked trick says why', () => {
   expect(block({ hands: [[hA, dQ], round.hands[1]] }, 'ace', dQ.id)).toBe('realAce')
   // the ace also works with a closed stock
   expect(block({ closed: { by: 0, otherScore: 0, otherTricks: 0 } }, 'ace', dQ.id)).toBeNull()
+})
+
+/** The opponent led the ten of hearts, spades are trump. Human: hA hK sJ dQ cJ. */
+function answering(change: Partial<Run> = {}, lead = h10): Run {
+  const run = setup({ suspicion: 50, ...change })
+  Object.assign(run.round, { lead, hands: [[hA, hK, card('spade', 'J'), dQ, cJ], [hJ, dJ, dK, sK]] })
+  return run
+}
+
+test('giving a valuable trick away lowers suspicion by half its points', () => {
+  expect(giftCalm(answering(), hK)).toBe(7)
+  expect(giftCalm(answering(), dQ)).toBe(6)
+  // on top of the honest trick
+  expect(step(answering(), { type: 'play', card: hK.id }).suspicion).toBe(50 - CONFIG.honestTrick - 7)
+  expect(step(answering({ stage: 5 }), { type: 'play', card: hK.id }).suspicion).toBe(50 - CONFIG.honestTrick - 7)
+  expect(giftCalm(answering({ suspicion: 3 }), hK)).toBe(3)
+  expect(step(answering({ suspicion: 3 }), { type: 'play', card: hK.id }).suspicion).toBe(0)
+})
+
+test('it only counts as a gift if the trick was worth it and could have been won', () => {
+  expect(giftCalm(answering(), hA)).toBe(0)
+  // 2 + 2 points
+  expect(giftCalm(answering({}, hJ), cJ)).toBe(0)
+  const helpless = answering()
+  helpless.round.hands[0] = [hK, dQ, cJ]
+  expect(giftCalm(helpless, hK)).toBe(0)
+  const leading = answering()
+  leading.round.lead = null
+  expect(giftCalm(leading, hK)).toBe(0)
+})
+
+test('no gifts once the stock is closed or empty', () => {
+  const closed = answering()
+  closed.round.closed = { by: 0, otherScore: 0, otherTricks: 0 }
+  expect(giftCalm(closed, hK)).toBe(0)
+  const empty = answering()
+  Object.assign(empty.round, { stock: [], trumpCard: null })
+  expect(giftCalm(empty, hK)).toBe(0)
+})
+
+test('gifts and the rules of the opponents', () => {
+  const under = (mods: Partial<Mods>) => {
+    const run = answering()
+    Object.assign(run.round.mods, mods)
+    return run
+  }
+  expect(step(under({ noCalm: true }), { type: 'play', card: hK.id }).suspicion).toBe(50)
+  expect(step(under({ gossip: 4 }), { type: 'play', card: hK.id }).suspicion).toBe(50 - CONFIG.honestTrick - 7 + 4)
+  // with the only winning cards face down there is nothing to show
+  expect(giftCalm(under({ hidden: [hA.id, card('spade', 'J').id] }), hK)).toBe(0)
+  // tithes and dead suits do not change what a gift is worth
+  expect(giftCalm(under({ ranks: { '10': -10 }, deadSuit: 'heart' }), hK)).toBe(7)
+})
+
+test('a trick that gives the false ace away is no gift', () => {
+  const run = answering({}, hA)
+  run.round.hands[0][0] = falseAce('heart')
+  expect(step(run, { type: 'play', card: falseAce('heart').id }).suspicion).toBe(50 + CONFIG.doubleAce)
+})
+
+test('nobody calms down in a trick led with the ace that gives the false one away', () => {
+  const run = answering({}, hA)
+  run.round.hands[0][0] = cQ
+  run.round.tricks.push({ leader: 0, winner: 0, cards: [falseAce('heart'), card('heart', 'Q')] })
+  expect(giftCalm(run, hK)).toBe(0)
+  expect(step(run, { type: 'play', card: hK.id }).suspicion).toBe(50)
+})
+test('two real aces are fine, so a trick with them can be a gift', () => {
+  const run = answering({}, hA)
+  run.round.hands[0][0] = cQ
+  run.round.tricks.push({ leader: 0, winner: 0, cards: [{ id: 20, suit: 'heart', rank: 'A' }, card('heart', 'Q')] })
+  expect(giftCalm(run, hK)).toBe(7)
 })

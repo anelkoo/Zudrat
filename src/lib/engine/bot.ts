@@ -3,7 +3,8 @@ import { SIP, type DrinkId, canDrink } from './drinks.ts'
 import { GUESTS, type GuestId, RARITIES } from './guests.ts'
 import { choose, viewFor } from './opponent.ts'
 import { type PackId, packBlock } from './packs.ts'
-import { type Action, type Options, type Run, startRun, step } from './run.ts'
+import { score, targetOf } from './round.ts'
+import { type Action, type Options, type Run, giftCalm, startRun, step } from './run.ts'
 import { type ShopAction, canShop, rerollPrice, seatsOf } from './shop.ts'
 import { STOSS, type StossId, stossBlock } from './stoss.ts'
 import { type TrickKind, aceAlreadyPlayed, canTrick, sleeveAce, trickCost } from './tricks.ts'
@@ -13,6 +14,8 @@ import { PLACES, answerBlock } from './ways.ts'
 /** A simple player for balancing: plays like the opponent and cheats while suspicion stays below the limit. */
 export interface Style {
   limit: number
+  /** Loses tricks on purpose from this suspicion on. Without this it never does. */
+  gifts?: number
   /** Buys and uses whatever it can afford. Without this it stays away from the shop. */
   buys?: boolean
   /** What it starts with, for measuring one of them. */
@@ -33,6 +36,15 @@ function cheat(run: Run, limit: number): Action | null {
   const worthIt = limit === Infinity || (suit === r.trump && !aceAlreadyPlayed(run, suit))
   if (forAce && suit && worthIt && fits('ace', forAce.id)) return { type: 'ace', card: forAce.id }
   return null
+}
+
+/** The cheapest way to lose the trick for less suspicion, unless that hands over the round. */
+function gift(run: Run, from = Infinity): Action | null {
+  const { hands, lead, trump } = run.round
+  if (run.suspicion < from) return null
+  const cost = (c: Card) => VALUE[c.rank] + (c.suit === trump ? 12 : 0)
+  const card = hands[0].filter((c) => giftCalm(run, c)).sort((a, b) => cost(a) - cost(b))[0]
+  return card && score(run.round, 1) + VALUE[lead!.rank] + VALUE[card.rank] < targetOf(run.round, 1) ? { type: 'play', card: card.id } : null
 }
 
 function drink(run: Run): Action | null {
@@ -97,7 +109,7 @@ export function simulate(seed: number, style: Style, maxStage = 60, onStep?: (ru
     else if (run.way) act(onTheWay(run, moves))
     else if (run.shop) act(shop(run, style))
     else if (r.result) act({ type: 'next' })
-    else act((r.turn === 0 && ((style.buys && useStoss(run)) || drink(run) || cheat(run, style.limit))) || choose(viewFor(r, r.turn)))
+    else act((r.turn === 0 && ((style.buys && useStoss(run)) || drink(run) || cheat(run, style.limit) || gift(run, style.gifts))) || choose(viewFor(r, r.turn)))
   }
   return run
 }

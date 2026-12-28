@@ -1,5 +1,5 @@
 import { BOSS_RULES, type BossRuleId, nextBossRule } from './bosses.ts'
-import { type Card, DECK } from './cards.ts'
+import { type Card, DECK, VALUE, beats } from './cards.ts'
 import { CONFIG, atLevel, isBossStage, levelOf, rewardFor, targetFor } from './config.ts'
 import { type DrinkAction, type DrinkId, doDrink } from './drinks.ts'
 import { FOES, type FoeId, newCycle } from './foes.ts'
@@ -7,7 +7,7 @@ import { GUESTS, type GuestId, has, interestOf } from './guests.ts'
 import { type OpenPack, type PackAction, takeFromPack } from './packs.ts'
 import { emit, headOf, perks, ranksOf, factor, total, trickTaken } from './perks.ts'
 import { type Rng, next } from './rng.ts'
-import { type Player, type Round, close, deal, finish, other, plainMods, play, revealsTwin, score, swapJack, targetOf, turnTrump } from './round.ts'
+import { type Player, type Round, close, deal, finish, isStrict, other, plainMods, play, revealsTwin, score, swapJack, targetOf, turnTrump } from './round.ts'
 import { type Shop, type ShopAction, doShop, openShop } from './shop.ts'
 import { STARTS, type StartId } from './starts.ts'
 import { type StossAction, type StossId, giveStoss, useStoss } from './stoss.ts'
@@ -224,15 +224,31 @@ export function step(prev: Run, action: Action): Run {
   return run
 }
 
+/** The lead gave the false ace away, so this trick calms nobody. */
+const leadIsTwin = (r: Round) => r.lead !== null && revealsTwin({ ...r, lead: null }, r.lead)
+
+/** How much suspicion drops if the human answers with this card although another one would have won. */
+export function giftCalm(run: Run, card: Card): number {
+  const { lead, turn, trump, hands, mods } = run.round
+  if (!lead || turn !== 0 || mods.noCalm || isStrict(run.round) || leadIsTwin(run.round)) return 0
+  const wins = (c: Card) => beats(c, lead, trump)
+  // face-down cards do not count, the hint would give them away
+  if (wins(card) || !hands[0].some((c) => wins(c) && !mods.hidden.includes(c.id))) return 0
+  const points = VALUE[lead.rank] + VALUE[card.rank]
+  return points < CONFIG.gift.from ? 0 : Math.min(run.suspicion, Math.floor(points * CONFIG.gift.share))
+}
+
 function playCard(run: Run, p: Player, id: number) {
   const r = run.round
   const card = r.hands[p].find((c) => c.id === id)
   const double = card !== undefined && revealsTwin(r, card)
-  const honest = run.honest && !double && !r.mods.noCalm
+  const honest = run.honest && !double && !leadIsTwin(r) && !r.mods.noCalm
+  const gift = card && !double ? giftCalm(run, card) : 0
   play(r, p, id, {
     marriage: (points, suit) => p === 0 && emit(run, { type: 'marriage', suit, points, trump: suit === r.trump }),
     trick: (trick) => {
       if (honest) calm(run, CONFIG.honestTrick + total(run, 'honest'))
+      calm(run, gift)
       trickTaken(run, trick, honest)
       if (trick.winner === 1 && r.mods.gossip && !run.over) raise(run, r.mods.gossip, 'gossip')
       run.honest = true

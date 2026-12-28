@@ -65,7 +65,7 @@ export interface Mods {
   heartFactor: number
   repeatFactor: number
   nightFactor: number
-  /** Honest tricks do not lower suspicion. */
+  /** Neither honest tricks nor gifts lower suspicion. */
   noCalm: boolean
   /** Suspicion for every lost trick. */
   gossip: number

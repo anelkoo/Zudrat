@@ -32,6 +32,7 @@ Alle Tricks gehen nur, wenn du ausspielst, und jeder einmal pro Runde. Mehrere i
 - Die Farbe des Asses wird zu Beginn jeder Runde ausgelost und steht am Button. Hast du das echte Ass dieser Farbe auf der Hand, ist der Trick gesperrt.
 - Sobald das falsche und ein echtes Ass dieser Farbe in Stichen gefallen sind, kostet das 35 extra. Zwei echte Asse sind erlaubt. Liegen sie im selben Stich, gewinnt das zuerst gespielte.
 - Eine weggetauschte Karte ist für die Runde weg.
+- **Stich verschenken:** Könntest du bei offenem Stock als Zweiter stechen und verlierst den Stich trotzdem mit einer anderen Karte, sinkt der Verdacht um die halben Punkte im Stich, abgerundet. Der Stich muss mindestens 10 Punkte wert sein, es zählen die Grundwerte. Das kommt zum Abbau für den ehrlichen Stich dazu und steigt nicht mit der Stage. Verdeckte Karten beim Bestatter zählen nicht als Karte, die stechen könnte. Ein Stich, in dem das falsche Ass auffliegt, ist kein Geschenk.
 - Ein ehrlicher Stich senkt den Verdacht um 3. Ehrlich ist einer, in dem du seit dem letzten Stich keinen Trick benutzt hast.
 - Auch ein abgebrochener Run zählt für den Rekord.
 
@@ -55,7 +56,7 @@ Jede 3. Stage ist ein Boss, jede 9. ein Endboss, egal wer dort sitzt. Die Regel 
 | Der Betrunkene | Spielt oft, ohne hinzuschauen. | 77 % | 79 % | 87 % |
 | Die Oma | Merkt alles: Tricks kosten mehr Verdacht. | 46 % | 67 % | 71 % |
 | Der Dechant | Tricks mit einer Herzkarte kosten viel mehr Verdacht. | 46 % | 67 % | 71 % |
-| Der Gendarm | Ehrliche Stiche senken den Verdacht nicht. | 46 % | 67 % | 71 % |
+| Der Gendarm | Ehrliche und verschenkte Stiche senken den Verdacht nicht. | 46 % | 67 % | 71 % |
 | Der Wirt | Jede Runde eine neue Hausregel, aber nur für dich. | 45 % | 65 % | 68 % |
 | Der Detektiv | Sperrt jede Runde einen deiner Tricks. | 57 % | 75 % | 74 % |
 | Die Tratschn | Jeder Stich, den du verlierst, bringt Verdacht. | 46 % | 67 % | 71 % |
@@ -116,7 +117,7 @@ Wer den Endboss in Stage 9 schlägt, hat gewonnen. Danach kann man heimgehen ode
 | Gezinkter Stoß | Die zwei roten Buben sind gezinkt. Du startest mit 20 Verdacht. | Schummle insgesamt 20-mal |
 | Hochzeitsstoß | Jeder König und jede Dame ist doppelt da. | Spiel 5 Runs |
 | Schmaler Stoß | Ohne Buben, nur 16 Karten. Die Runden sind kurz. | Erreich Stage 5 |
-| Falschspieler | Immer zwei Asse im Ärmel, aber ehrliche Stiche senken den Verdacht nicht. | Schummle insgesamt 80-mal |
+| Falschspieler | Immer zwei Asse im Ärmel, aber ehrliche und verschenkte Stiche senken den Verdacht nicht. | Schummle insgesamt 80-mal |
 | Wundertüte | Du startest mit 2 Stoßkarten. Im Wirtshaus kostet alles 15 % mehr. | Setz insgesamt 12 Stoßkarten ein |
 | Große Runde | 1 Platz mehr am Stammtisch, dafür keine Zinsen. | Sieh 30 verschiedene Stammgäste |
 
@@ -329,6 +330,16 @@ Je 300 simulierte Runs mit einem einfachen Spieler (`src/lib/engine/bot.ts`). Er
 | Mäßig schummeln mit Einkäufen | 3,6 | 7 | 1 % |
 
 Mit Einkäufen und mäßigem Schummeln gewinnt er etwa 6 % der Runs. Die Startpackl liegen im Schnitt zwischen Stage 2,9 (Hochzeitsstoß) und 4,9 (Gezinkter Stoß), die Stufen drücken den Schnitt von 3,6 auf 2,5.
+
+Verschenkt der Spieler ab Verdacht 40 jeden Stich, den er verschenken kann (je 3000 Runs, ohne Einkäufe):
+
+| Spielweise | Stage ohne / mit Verschenken | Rausgeflogen ohne / mit |
+|---|---|---|
+| Mäßig schummeln (Verdacht unter 50) | 2,4 / 2,3 | 0,4 % / 0,1 % |
+| Mutig schummeln (Verdacht unter 70) | 2,4 / 2,3 | 4 % / 2 % |
+| Immer schummeln | 1,5 / 1,4 | 76 % / 47 % |
+
+Verschenken schützt also vor dem Rauswurf, kostet diesen Spieler aber mehr Runden, als es rettet.
 
 Nachrechnen mit `npx vitest run --disable-console-intercept simulation`.
 
