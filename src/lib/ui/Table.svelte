@@ -284,6 +284,8 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto 1fr auto auto;
     --cw: min(18cqw, 11cqh);
+    /* whole dots, where the browser can round */
+    --cw: round(down, min(18cqw, 11cqh), 4px);
   }
   header {
     display: flex;
@@ -319,6 +321,7 @@
     padding: 8px 4px 8px 12px;
     background: none;
     border: 0;
+    box-shadow: none;
   }
   .heads span {
     flex: 0 1 30px;
@@ -354,7 +357,6 @@
     padding: 20px 16px max(16px, env(safe-area-inset-bottom));
     color: var(--ink);
     background: var(--paper);
-    border-radius: 20px 20px 0 0;
   }
   .list h2 {
     margin: 0;
@@ -391,13 +393,14 @@
     height: 48px;
     background: none;
     border: 0;
+    box-shadow: none;
     padding: 12px;
   }
   .menu svg {
     display: block;
     stroke: var(--paper);
-    stroke-width: 2;
-    stroke-linecap: round;
+    stroke-width: 3;
+    stroke-linecap: butt;
   }
 
   .opponent {
@@ -419,13 +422,14 @@
   .portrait {
     grid-row: span 3;
     width: min(28cqw, 15cqh);
-    height: min(28cqw, 15cqh);
+    width: round(down, min(28cqw, 15cqh), 24px);
+    aspect-ratio: 1;
   }
   .quote {
     justify-self: start;
     margin: 0;
     padding: 8px 12px;
-    border-radius: 14px 14px 14px 2px;
+    border: 3px solid var(--edge);
     background: var(--paper);
     color: var(--ink);
     font: 600 16px/1.25 var(--display);
@@ -451,11 +455,10 @@
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
     padding: 0 16px;
-    background:
-      repeating-linear-gradient(90deg, #fff3 0 10px, transparent 10px 20px),
-      repeating-linear-gradient(0deg, #fff3 0 10px, transparent 10px 20px), var(--cloth);
+    background: var(--cloth) url('../../assets/cloth.png') 0 0 / 48px;
     margin: 8px 0;
-    border-block: 3px solid #fff5;
+    border-block: 4px solid var(--edge);
+    box-shadow: inset 0 4px 0 #0003;
   }
   .scores {
     display: grid;
@@ -468,7 +471,6 @@
     font-size: 13px;
     color: var(--ink);
     background: var(--paper);
-    border-radius: 8px;
   }
   .scores strong {
     display: block;
@@ -484,14 +486,14 @@
     position: absolute;
     top: 0;
     left: 0;
-    transform: rotate(-6deg);
+    transform: none;
   }
   .slot.mine {
     top: auto;
     left: auto;
     right: 0;
     bottom: 0;
-    transform: rotate(5deg);
+    transform: none;
   }
   .stock {
     position: relative;
@@ -536,7 +538,6 @@
     line-height: 1.3;
     color: var(--ink);
     background: var(--paper);
-    border-radius: 8px;
   }
   .trump span {
     display: flex;
@@ -588,20 +589,20 @@
     font-variant-numeric: tabular-nums;
   }
   .bar {
-    height: 10px;
-    border-radius: 5px;
-    background: #0007;
+    height: 16px;
+    padding: 3px;
+    background: var(--edge);
     overflow: hidden;
   }
   .bar i {
     display: block;
     height: 100%;
-    background: var(--gold);
+    background: repeating-linear-gradient(90deg, transparent 0 6px, #0005 6px 8px), var(--gold);
     transform-origin: left;
     transition: transform 0.4s ease-out;
   }
   .bar .hot {
-    background: var(--warn);
+    background: repeating-linear-gradient(90deg, transparent 0 6px, #0005 6px 8px), var(--warn);
   }
   .drinks {
     display: flex;
@@ -635,7 +636,6 @@
     padding: 2px;
     vertical-align: middle;
     background: var(--paper);
-    border-radius: 4px;
   }
   .danger {
     background: var(--danger);
@@ -732,14 +732,13 @@
     padding: 0;
     border: 0;
     background: none;
-    border-radius: calc(var(--cw) * 0.09);
     transition:
       transform 0.15s ease-out,
       filter 0.15s;
   }
   .lifted {
     transform: translateY(-14px);
-    box-shadow: 0 0 0 3px var(--gold);
+    outline: 3px solid var(--gold);
   }
   .forbidden {
     filter: brightness(0.6) saturate(0.4);

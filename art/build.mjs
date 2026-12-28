@@ -1,0 +1,229 @@
+// Turns the drawings in this folder into the sprite sheets in src/assets. Run it with: npm run art
+import { writeFileSync } from 'node:fs'
+import { deflateSync } from 'node:zlib'
+import { Resvg } from '@resvg/resvg-js'
+import { svelte } from '@sveltejs/vite-plugin-svelte'
+import { createServer } from 'vite'
+
+const OUTLINE = [29, 19, 13]
+/** How many samples per pixel and direction decide about its color. */
+const FINE = 8
+
+// ---------- images: { w, h, px: Uint8Array of rgba }
+
+const image = (w, h) => ({ w, h, px: new Uint8Array(w * h * 4) })
+const get = (img, x, y) => (x < 0 || y < 0 || x >= img.w || y >= img.h ? null : [...img.px.subarray((y * img.w + x) * 4, (y * img.w + x) * 4 + 4)])
+const set = (img, x, y, [r, g, b, a = 255]) => img.px.set([r, g, b, a], (y * img.w + x) * 4)
+const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16))
+
+function png({ w, h, px }) {
+  const table = Array.from({ length: 256 }, (_, n) => {
+    for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1
+    return n >>> 0
+  })
+  const crc = (buf) => ~buf.reduce((c, b) => table[(c ^ b) & 255] ^ (c >>> 8), 0xffffffff) >>> 0
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data])
+    const out = Buffer.alloc(body.length + 8)
+    out.writeUInt32BE(data.length, 0)
+    body.copy(out, 4)
+    out.writeUInt32BE(crc(body), body.length + 4)
+    return out
+  }
+  const head = Buffer.alloc(13)
+  head.writeUInt32BE(w, 0)
+  head.writeUInt32BE(h, 4)
+  head.set([8, 6, 0, 0, 0], 8)
+  const rows = Buffer.alloc((w * 4 + 1) * h)
+  for (let y = 0; y < h; y++) rows.set(px.subarray(y * w * 4, (y + 1) * w * 4), y * (w * 4 + 1) + 1)
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(rows, { level: 9 })), chunk('IEND', Buffer.alloc(0))])
+}
+
+/** Every pixel gets the color that covers most of it, so there are no blurry in-between colors. */
+function pixelate(svg, size) {
+  const { width, pixels } = new Resvg(svg, { fitTo: { mode: 'width', value: size * FINE } }).render()
+  const out = image(size, size)
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const votes = new Map()
+      for (let j = 0; j < FINE; j++)
+        for (let i = 0; i < FINE; i++) {
+          const at = ((y * FINE + j) * width + x * FINE + i) * 4
+          const key = pixels[at + 3] < 128 ? 'none' : [pixels[at], pixels[at + 1], pixels[at + 2]].join()
+          votes.set(key, (votes.get(key) ?? 0) + 1)
+        }
+      const [best] = [...votes].sort((a, b) => b[1] - a[1])[0]
+      if (best !== 'none') set(out, x, y, best.split(',').map(Number))
+    }
+  return out
+}
+
+const solid = (c) => c !== null && c[3] > 0
+const same = (a, b) => solid(a) && solid(b) && a[0] === b[0] && a[1] === b[1] && a[2] === b[2]
+const tint = ([r, g, b], f) => [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(f > 0 ? v + (255 - v) * f : v * (1 + f)))))
+
+/** Light from the top left: every patch of one color gets a bright and a dark edge. */
+function shade(img) {
+  const out = image(img.w, img.h)
+  for (let y = 0; y < img.h; y++)
+    for (let x = 0; x < img.w; x++) {
+      const c = get(img, x, y)
+      if (!solid(c)) continue
+      const is = (dx, dy) => same(c, get(img, x + dx, y + dy))
+      // patches thinner than three pixels stay flat
+      const wide = (is(-1, 0) && is(1, 0)) || (is(-1, 0) && is(-2, 0)) || (is(1, 0) && is(2, 0))
+      const tall = (is(0, -1) && is(0, 1)) || (is(0, -1) && is(0, -2)) || (is(0, 1) && is(0, 2))
+      let f = 0
+      if (wide && tall) {
+        if (!is(1, 0) || !is(0, 1)) f = -0.22
+        else if (!is(-1, 0) || !is(0, -1)) f = 0.18
+      }
+      set(out, x, y, f ? tint(c, f) : c)
+    }
+  return out
+}
+
+function outline(img) {
+  const out = image(img.w, img.h)
+  out.px.set(img.px)
+  for (let y = 0; y < img.h; y++)
+    for (let x = 0; x < img.w; x++) {
+      if (solid(get(img, x, y))) continue
+      if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => solid(get(img, x + i, y + j)))) set(out, x, y, OUTLINE)
+    }
+  return out
+}
+
+function stamp(img, rows, x0, y0, color) {
+  rows.forEach((row, y) => [...row].forEach((dot, x) => dot === '#' && set(img, x0 + x, y0 + y, color)))
+  return img
+}
+
+function sheet(columns) {
+  const { w, h } = columns[0][0]
+  const out = image(w * columns.length, h * columns[0].length)
+  columns.forEach((column, i) =>
+    column.forEach((img, j) => {
+      for (let y = 0; y < h; y++) out.px.set(img.px.subarray(y * w * 4, (y + 1) * w * 4), ((j * h + y) * out.w + i * w) * 4)
+    }),
+  )
+  return out
+}
+
+// ---------- small things drawn dot by dot
+
+const BADGES = {
+  waitress: ['.#.#.', '#####', '#####', '.###.', '..#..'],
+  cardsharp: ['.##.', '#..#', '####', '#..#', '#..#'],
+  seer: ['..#..', '.###.', '#####', '.###.', '.#.#.'],
+  priest: ['..#..', '..#..', '#####', '..#..', '..#..'],
+  musician: ['..##.', '..#.#', '..#..', '###..', '###..'],
+  lawyer: ['.###', '#...', '.##.', '...#', '###.'],
+  couple: ['.#...#.', '#.#.#.#', '#..#..#', '#.#.#.#', '.#...#.'],
+  tither: ['#.###', '#.#.#', '#.#.#', '#.#.#', '#.###'],
+  earlybird: ['###', '#..', '##.', '..#', '##.'],
+  crowd: ['..#..', '.###.', '#####', '.###.', '.#.#.'],
+  gambler: ['....###', '#.#...#', '.#..##.', '#.#...#', '....###'],
+  banker: ['#...#', '...#.', '..#..', '.#...', '#...#'],
+  daredevil: ['#', '#', '#', '.', '#'],
+  apprentice: ['.###', '#...', '###.', '#...', '.###'],
+}
+const ACE = ['.###.', '#...#', '#...#', '#####', '#...#', '#...#']
+
+/** Planks with grain, seamless. */
+function wood() {
+  const size = 48
+  const out = image(size, size)
+  let seed = 7
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const base = hex('#3a2213')
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) set(out, x, y, tint(base, [0, -0.08, 0.02][Math.floor(x / 16)]))
+  for (let n = 0; n < 26; n++) {
+    const x = Math.floor(random() * size)
+    const top = Math.floor(random() * size)
+    const long = 5 + Math.floor(random() * 16)
+    for (let i = 0; i < long; i++) set(out, x, (top + i) % size, tint(base, random() < 0.75 ? -0.16 : 0.05))
+  }
+  for (const x of [0, 16, 32]) {
+    const joint = Math.floor(random() * size)
+    for (let y = 0; y < size; y++) {
+      set(out, x, y, tint(base, -0.45))
+      set(out, x + 1, y, tint(base, 0.07))
+    }
+    for (let i = 0; i < 16; i++) set(out, x + i, joint, tint(base, -0.45))
+    for (const i of [4, 12]) set(out, x + i, (joint + 2) % size, tint(base, -0.55))
+  }
+  return out
+}
+
+/** Gingham, two threads by two threads. */
+function cloth() {
+  const out = image(16, 16)
+  const [red, mid, light] = ['#8f2a22', '#b4564a', '#e0a898'].map(hex)
+  for (let y = 0; y < 16; y++)
+    for (let x = 0; x < 16; x++) {
+      const across = x < 8
+      const down = y < 8
+      const c = across && down ? light : across || down ? mid : red
+      set(out, x, y, (x + y) % 4 === 0 ? tint(c, -0.08) : c)
+    }
+  return out
+}
+
+function cardBack() {
+  const out = image(8, 8)
+  for (let y = 0; y < 8; y++)
+    for (let x = 0; x < 8; x++) {
+      const d = Math.abs(x - 3.5) + Math.abs(y - 3.5)
+      set(out, x, y, hex(d < 2 ? '#e9b949' : d > 3.5 && d < 4.6 ? '#c4574a' : '#8f2a22'))
+    }
+  return out
+}
+
+// ---------- everything together
+
+const server = await createServer({ configFile: false, plugins: [svelte()], server: { middlewareMode: true, watch: null }, optimizeDeps: { noDiscovery: true }, appType: 'custom', logLevel: 'error' })
+const { render } = await server.ssrLoadModule('svelte/server')
+const load = async (path) => await server.ssrLoadModule(path)
+const drawing = async (name) => {
+  const { default: component } = await load(`/art/${name}.svelte`)
+  return (props) => render(component, { props }).body.replace(/<!--.*?-->/g, '')
+}
+const { FOE_IDS } = await load('/src/lib/engine/foes.ts')
+const { GUEST_IDS, DRINK_IDS } = await load('/src/lib/engine/guests.ts')
+const [opponent, guest, glass, court] = await Promise.all(['Opponent', 'Guest', 'Glass', 'Court'].map(drawing))
+const save = (name, img) => writeFileSync(new URL(`../src/assets/${name}.png`, import.meta.url), png(img))
+
+save('foes', sheet(FOE_IDS.map((foe) => [0, 1, 2, 3].map((mood) => outline(shade(pixelate(opponent({ foe, mood }), 48)))))))
+save('guests', sheet(GUEST_IDS.map((id) => {
+  const img = shade(pixelate(guest({ guest: id }), 32))
+  const badge = BADGES[id]
+  const light = ['waitress', 'couple'].includes(id)
+  return [badge ? stamp(img, badge, 16 - Math.floor(badge[0].length / 2), 26, hex(light ? '#a3231b' : '#fbf4e3')) : img]
+})))
+save('drinks', sheet(DRINK_IDS.map((drink) => [outline(pixelate(glass({ drink }), 20))])))
+save('court', sheet(['K', 'Q', 'J'].map((rank) => [true, false].map((red) => outline(shade(pixelate(court({ rank, red }), 24)))))))
+save('wood', wood())
+save('cloth', cloth())
+save('back', cardBack())
+
+// the icon as an svg made of squares, so Tauri can scale it to every size
+const { readFileSync } = await import('node:fs')
+const icon = shade(pixelate(readFileSync(new URL('icon.svg', import.meta.url), 'utf8'), 32))
+stamp(icon, ACE, 11, 6, hex('#b3261e'))
+const dots = []
+for (let y = 0; y < 32; y++)
+  for (let x = 0; x < 32; ) {
+    const c = get(icon, x, y)
+    let run = 1
+    while (x + run < 32 && same(c, get(icon, x + run, y))) run++
+    dots.push(`<path fill="#${c.slice(0, 3).map((v) => v.toString(16).padStart(2, '0')).join('')}" d="M${x} ${y}h${run}v1h-${run}z"/>`)
+    x += run
+  }
+writeFileSync(new URL('../public/icon.svg', import.meta.url), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges">${dots.join('')}</svg>\n`)
+for (const size of [256, 512]) {
+  const big = image(size, size)
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) set(big, x, y, get(icon, Math.floor((x * 32) / size), Math.floor((y * 32) / size)))
+  writeFileSync(new URL(`../public/icon-${size}.png`, import.meta.url), png(big))
+}
+await server.close()

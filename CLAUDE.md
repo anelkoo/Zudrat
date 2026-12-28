@@ -130,6 +130,7 @@ src/lib/engine/run.ts        Spielzustand, Verdacht und Ablauf
 src/lib/ui/                  Svelte-Komponenten
 src/lib/engine/foes.ts       Gegner der Stages und ihre Regeln
 src/lib/engine/guests.ts     Stammgäste und Stamperl
+art/                         Zeichnungen für die Sprites
 src/**/*.test.ts             Vitest, neben dem Code
 ```
 
@@ -145,14 +146,16 @@ Besonders testen: Farb- und Stichzwang, Ansage ohne Stich, Wertung nach gescheit
 
 ## Stil
 
-- Abgenutzter Holztisch, Bierdeckel, warmes Wirtshauslicht, eigene Kartengrafik
+- Pixelart: abgenutzter Holztisch, kariertes Tischtuch, warmes Wirtshauslicht, eigene Kartengrafik
+- Sprites liegen in `src/assets`. Die Zeichnungen dazu stehen in `art/`, `npm run art` erzeugt die Sprites neu.
+- Echtes Raster: feste Farben, keine Weichzeichnung, keine runden Ecken
 - Beim Zudrehen brüllt der Wirt groß am Bildschirm: **„ZUDREHT!“**, mit Faust am Tisch
 
 ### Bewusst nicht wie Balatro
 
 - Kein Chips-mal-Multiplikator
 - Keine Joker-Reihe und kein Shop nach jeder Runde
-- Kein CRT- oder Pixel-Look, kein wirbelnder Hintergrund
+- Kein CRT-Look, kein wirbelnder Hintergrund
 
 ## Später, nicht im Prototyp bauen
 

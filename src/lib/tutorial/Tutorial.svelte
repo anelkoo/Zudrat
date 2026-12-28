@@ -89,6 +89,7 @@
   button:not(.primary) {
     background: none;
     border-color: transparent;
+    box-shadow: none;
     padding-left: 0;
     color: #6b4a2f;
   }

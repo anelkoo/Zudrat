@@ -153,12 +153,13 @@
     padding: 12px;
     background: none;
     border: 0;
+    box-shadow: none;
   }
   .menu svg {
     display: block;
     stroke: var(--paper);
-    stroke-width: 2;
-    stroke-linecap: round;
+    stroke-width: 3;
+    stroke-linecap: butt;
   }
   .scroll {
     overflow-y: auto;
@@ -192,13 +193,14 @@
   }
   li {
     display: grid;
-    grid-template-columns: 56px 1fr auto;
+    grid-template-columns: 64px 1fr auto;
     align-items: center;
     gap: 12px;
     padding: 8px;
     color: var(--ink);
     background: var(--paper);
-    border-radius: 14px;
+    border: 3px solid var(--edge);
+    box-shadow: inset -3px -3px 0 #d8c9a8;
   }
   .none {
     display: block;
@@ -206,12 +208,11 @@
     background: #0003;
   }
   .face {
-    height: 56px;
+    height: 64px;
   }
   .glass {
     padding: 8px;
     background: #5d3a22;
-    border-radius: 12px;
   }
   li button {
     min-width: 68px;
@@ -223,7 +224,8 @@
   }
   .seats {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 64px));
+    grid-template-columns: repeat(5, 64px);
+    justify-content: space-between;
     gap: 8px;
   }
   .seat {
@@ -232,10 +234,9 @@
     padding: 0;
     border: 0;
     background: none;
-    border-radius: 14px;
   }
   .chosen {
-    box-shadow: 0 0 0 3px var(--gold);
+    outline: 3px solid var(--gold);
   }
   .detail {
     display: grid;
@@ -243,7 +244,6 @@
     margin-top: 10px;
     padding: 12px;
     background: #0004;
-    border-radius: 14px;
   }
   footer {
     padding: 8px 16px max(12px, env(safe-area-inset-bottom));
@@ -251,13 +251,13 @@
   }
   .next {
     display: grid;
-    grid-template-columns: 52px 1fr;
+    grid-template-columns: 48px 1fr;
     align-items: center;
     gap: 12px;
     margin-bottom: 8px;
   }
   .next span {
-    height: 52px;
+    height: 48px;
   }
   .next strong {
     color: var(--gold);

@@ -104,7 +104,7 @@
   </main>
 {:else if screen === 'start'}
   <main class="page">
-    <img src="./icon.svg" alt="" width="132" height="132" />
+    <img src="./icon.svg" alt="" width="128" height="128" />
     <h1>Zudrat</h1>
     <p>{t.tagline}</p>
     {#if notice}<p class="notice" role="alert">{t[notice]}</p>{/if}
@@ -233,7 +233,6 @@
     color: var(--paper);
     background: #5d3a22;
     border: 1px solid #ffffff38;
-    border-radius: 10px;
   }
   input[type='checkbox'] {
     width: 28px;
@@ -243,7 +242,6 @@
   .notice {
     max-width: 360px;
     padding: 10px 14px;
-    border-radius: 10px;
     background: var(--danger);
     color: #fff;
   }
@@ -271,7 +269,6 @@
     display: grid;
     gap: 10px;
     padding: 24px 24px max(24px, env(safe-area-inset-bottom));
-    border-radius: 20px 20px 0 0;
     background: var(--paper);
     color: var(--ink);
     text-align: center;
