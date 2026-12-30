@@ -13,14 +13,15 @@
   let { title, close, onClose, children, actions }: Props = $props()
 </script>
 
+<svelte:window onkeydown={(e) => e.key === 'Escape' && !e.repeat && onClose()} />
+
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="shade" onclick={(e) => e.target === e.currentTarget && onClose()}>
   <div class="sheet" role="dialog" aria-modal="true" aria-label={title}>
     <h2>{title}</h2>
     <div class="content">{@render children()}</div>
     <div class="actions">
-      <!-- svelte-ignore a11y_autofocus -->
-      <button autofocus={!actions} class={{ primary: !actions }} onclick={onClose}>{close}</button>
+      <button {@attach (button) => (actions ? undefined : button.focus())} class={{ primary: !actions }} onclick={onClose}>{close}</button>
       {@render actions?.()}
     </div>
   </div>
@@ -61,5 +62,21 @@
   }
   .actions :global(button) {
     flex: 1;
+  }
+
+  @media (orientation: landscape) {
+    .sheet {
+      width: min(100%, 720px);
+    }
+  }
+  @media (orientation: landscape) and (min-height: 600px) {
+    .shade {
+      align-items: center;
+    }
+    .sheet {
+      max-height: min(100dvh - 48px, 760px);
+      padding-bottom: 16px;
+      border: 4px solid var(--edge);
+    }
   }
 </style>

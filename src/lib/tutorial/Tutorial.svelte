@@ -107,4 +107,48 @@
     padding-left: 0;
     color: var(--muted);
   }
+
+  /* the Kiebitz talks below the opponent */
+  @media (orientation: landscape) {
+    .tutorial {
+      --lesson: clamp(200px, 30vw, 380px);
+      position: relative;
+      grid-template-rows: minmax(0, 1fr);
+    }
+    .stage {
+      overflow: visible;
+    }
+    aside {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      z-index: 3;
+      width: var(--lesson);
+      min-height: 0;
+      padding: 8px 8px max(8px, env(safe-area-inset-bottom));
+      background: none;
+    }
+  }
+  @media (orientation: landscape) and (max-height: 600px) {
+    .says {
+      --figure: 44px;
+      --bubble: 13px;
+    }
+    .stage :global(.portrait),
+    h2 {
+      display: none;
+    }
+    .actions {
+      justify-content: space-between;
+    }
+    .stage :global(.quote) {
+      grid-column: 1 / -1;
+    }
+  }
+  /* no room for his picture either */
+  @media (orientation: landscape) and (max-width: 800px) {
+    .says {
+      --figure: 0px;
+    }
+  }
 </style>

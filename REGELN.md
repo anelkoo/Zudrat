@@ -28,6 +28,7 @@ Alle Tricks gehen nur, wenn du ausspielst, und jeder einmal pro Runde. Mehrere i
 | Spicken | Zeigt die oberste verdeckte Karte im Stock. Ist sie schon bekannt, die nächste. Nur bei offenem Stock. | 10 |
 | Trumpfwechsel | Tauscht eine Handkarte gegen die offene Trumpfkarte, ihre Farbe ist ab dann Trumpf. Nur mit einer anderen Farbe und ab 3 Karten im offenen Stock. | 30 |
 | Ass im Ärmel | Tauscht eine beliebige Handkarte gegen das Ass im Ärmel. Geht auch bei zugedrehtem oder leerem Stock. | 25 |
+| Bierkrug | Zeigt eine zufällige Handkarte des Gegners, bis sie seine Hand verlässt. Geht auch bei zugedrehtem, aber nicht bei leerem Stock, und nicht, wenn der Zirbenschnaps die Hand schon zeigt. | 15 |
 
 - Die Farbe des Asses wird zu Beginn jeder Runde ausgelost und steht am Button. Hast du das echte Ass dieser Farbe auf der Hand, ist der Trick gesperrt.
 - Sobald das falsche und ein echtes Ass dieser Farbe in Stichen gefallen sind, kostet das 35 extra. Zwei echte Asse sind erlaubt. Liegen sie im selben Stich, gewinnt das zuerst gespielte.
@@ -48,7 +49,7 @@ Dein Punktestand ist `Punkte × Multi`, abgerundet. Punkte sind Karten, Ansagen 
 
 Es gibt 30 Gegner. Sie kommen in zufälliger Reihenfolge, und keiner kommt wieder, bevor alle dran waren. Das gilt auch über Runs und Neustarts hinweg. Der allererste ist immer der Sepp.
 
-Jede 3. Stage ist ein Boss, jede 9. ein Endboss, egal wer dort sitzt. Die Regel eines Gegners hat vier Stärken: Sie steigt alle 3 Stages, beim Boss um eine mehr, beim Endboss um zwei. Am Tisch stehen immer die genauen Zahlen. Ein Boss bringt 25 € extra, ein Endboss 50 €, beide dazu eine Stoßkarte. Eine Stoßkarte gibt es auch für ein Match, in dem der Gegner keinen Siegpunkt geholt hat.
+Jede 3. Stage ist ein Boss, jede 9. ein Endboss, egal wer dort sitzt. Die Regel eines Gegners hat vier Stärken: Sie steigt alle 3 Stages, beim Boss um eine mehr, beim Endboss um zwei. Am Tisch stehen immer die genauen Zahlen. Ein Boss bringt 25 € extra, ein Endboss 50 €, beide dazu eine Stoßkarte. Ein Schneider, also ein Match, in dem der Gegner keinen Siegpunkt geholt hat, bringt 10 € und ebenfalls eine Stoßkarte. Startet der Großbauer mit einem Siegpunkt, gibt es gegen ihn keinen.
 
 | Gegner | Regel | Siege Stage 1 | Stage 3 | Stage 6 |
 |---|---|---|---|---|
@@ -325,11 +326,13 @@ Je 300 simulierte Runs mit einem einfachen Spieler (`src/lib/engine/bot.ts`). Er
 |---|---|---|---|
 | Ehrlich, ohne Einkäufe | 2,0 | 3 | 0 % |
 | Mäßig schummeln (Verdacht unter 50), ohne Einkäufe | 2,5 | 4 | 0 % |
-| Immer schummeln, ohne Einkäufe | 1,5 | 2 | 76 % |
-| Ehrlich mit Einkäufen | 2,8 | 6 | 0 % |
-| Mäßig schummeln mit Einkäufen | 3,6 | 7 | 1 % |
+| Immer schummeln, ohne Einkäufe | 1,5 | 2 | 75 % |
+| Ehrlich mit Einkäufen | 2,9 | 6 | 0 % |
+| Mäßig schummeln mit Einkäufen | 3,9 | 9 | 1 % |
 
-Mit Einkäufen und mäßigem Schummeln gewinnt er etwa 6 % der Runs. Die Startpackl liegen im Schnitt zwischen Stage 2,9 (Hochzeitsstoß) und 4,9 (Gezinkter Stoß), die Stufen drücken den Schnitt von 3,6 auf 2,5.
+Mit Einkäufen und mäßigem Schummeln gewinnt er etwa 7 % der Runs. Die Startpackl liegen im Schnitt zwischen Stage 3,3 (Hochzeitsstoß) und 5,1 (Gezinkter Stoß), die Stufen drücken den Schnitt von 3,9 auf 2,8.
+
+Ein Schneider gelingt ihm in etwa jedem zweiten gewonnenen Match (45 bis 77 %, je nach Spielweise). Der Bonus liegt deshalb bei 10 € statt 20 €. Den Bierkrug benutzt der Testspieler nicht, sein Nutzen ist also nicht gemessen.
 
 Verschenkt der Spieler ab Verdacht 40 jeden Stich, den er verschenken kann (je 3000 Runs, ohne Einkäufe):
 

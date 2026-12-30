@@ -2,7 +2,8 @@
   import { onMount } from 'svelte'
   import { CONFIG, rewardFor } from './lib/engine/config.ts'
   import { type FoeId } from './lib/engine/foes.ts'
-  import { type Action, type Options, type Run, canRetire, cycleAfter, matchWinner, startRun } from './lib/engine/run.ts'
+  import { type Action, type Options, type Run, canRetire, cycleAfter, matchWinner, startRun, sweepReward } from './lib/engine/run.ts'
+  import { TRICKS } from './lib/engine/tricks.ts'
   import { pocketOf } from './lib/engine/stoss.ts'
   import { euro, languageOf, textsFor } from './lib/i18n/index.ts'
   import { claimWindow } from './lib/storage/lock.ts'
@@ -136,6 +137,8 @@
     else screen = 'start'
   }
 
+  // autofocus does nothing while something else has the focus, and Enter would press that
+  const focus = (button: HTMLElement) => button.focus()
   const oneOf = (lines: string[], n: number) => lines[Math.abs(n) % lines.length]
   const visit = Math.floor(Math.random() * 100)
 
@@ -152,10 +155,13 @@
     <button class="primary" onclick={() => location.reload()}>{t.reload}</button>
   </main>
 {:else if screen === 'start'}
-  <main class="page">
-    <h1>Zudrat</h1>
-    <p>{t.tagline}</p>
-    <Kiebitz big mood="happy">{oneOf(t.quotes.hello, visit)}</Kiebitz>
+  <main class="page split">
+    <div>
+      <h1>Zudrat</h1>
+      <p>{t.tagline}</p>
+      <Kiebitz big mood="happy">{oneOf(t.quotes.hello, visit)}</Kiebitz>
+    </div>
+    <div>
     {#if notice}<p class="notice" role="alert">{t[notice]}</p>{/if}
     {#if running}<button class="primary" onclick={() => (screen = 'game')}>{t.resume}</button>{/if}
     <button class={{ primary: !running }} onclick={() => (screen = 'setup')}>{t.play}</button>
@@ -169,6 +175,7 @@
       <button onclick={() => (screen = 'options')}>{t.options}</button>
     </div>
     <p class="record">{record ? `${t.record}: ${t.recordLine(record.stage, euro(record.money))}` : t.noRecord}</p>
+    </div>
   </main>
 {:else if screen === 'setup'}
   <Setup {t} {progress} warn={running} onStart={start} onBack={() => (screen = 'start')} />
@@ -177,7 +184,8 @@
 {:else if screen === 'stats'}
   <Stats {t} {progress} onBack={() => (screen = 'start')} />
 {:else if screen === 'options'}
-  <main class="page">
+  <main class="page split">
+    <div>
     <h1>{t.options}</h1>
     <label class="row">
       {t.language}
@@ -193,8 +201,11 @@
       {t.sound}
       <input type="checkbox" checked={settings.sound} onchange={(e) => set({ sound: e.currentTarget.checked })} />
     </label>
+    </div>
+    <div>
     <button onclick={() => (screen = 'tutorial')}>{t.tutorial.open}</button>
     <button class="primary" onclick={() => (screen = 'start')}>{t.back}</button>
+    </div>
   </main>
 {:else if screen === 'tutorial'}
   <Tutorial {t} {onEvent} onEnd={endTutorial} />
@@ -223,12 +234,11 @@
         {#if opened.level}<p class="opened">{t.opened.level(opened.level)}</p>{/if}
         <h3>{t.tricksUsed}</h3>
         <ul>
-          {#each ['peek', 'swap', 'ace'] as const as kind (kind)}<li>{t.tricks[kind]}<strong>{game.run.used[kind]}</strong></li>{/each}
+          {#each TRICKS as kind (kind)}<li>{t.tricks[kind]}<strong>{game.run.used[kind]}</strong></li>{/each}
           <li>{t.setup.seed}<strong class="seed">{seedText(game.run.seed)}</strong></li>
         </ul>
         {#if game.run.mode === 'daily' && earlier.daily?.date === game.run.seed}<p class="record">{t.daily.again}</p>{/if}
-        <!-- svelte-ignore a11y_autofocus -->
-        <button class="primary" autofocus onclick={() => again(game!.run)}>{t.again}</button>
+        <button class="primary" {@attach focus} onclick={() => again(game!.run)}>{t.again}</button>
         <button onclick={() => (screen = 'start')}>{t.menu}</button>
       </div>
     </div>
@@ -243,6 +253,7 @@
         <p>{t.match} {game.run.match[0]} : {game.run.match[1]}</p>
         {#if matchWinner(game.run) === 0}
           {#if rewardFor(game.run.stage)}<p>{t.bossBeaten(euro(rewardFor(game.run.stage)))}</p>{/if}
+          {#if sweepReward(game.run)}<p>{t.sweep(euro(sweepReward(game.run)))}</p>{/if}
           {#if (rewardFor(game.run.stage) || !game.run.match[1]) && game.run.stoss.length < pocketOf(game.run)}<p>{t.stossWon}</p>{/if}
           {#if game.run.bet}<p>{t.places.bet.name}: {euro(CONFIG.betReward, true)}</p>{/if}
           {#if canRetire(game.run)}
@@ -251,8 +262,7 @@
             <button onclick={() => game!.act({ type: 'retire' })}>{t.won.retire}</button>
           {:else}<p>{t.matchWon(game.run.stage + 1)}</p>{/if}
         {/if}
-        <!-- svelte-ignore a11y_autofocus -->
-        <button class="primary" autofocus onclick={() => game!.act({ type: 'next' })}>{canRetire(game.run) ? t.won.on : t.next}</button>
+        <button class="primary" {@attach focus} onclick={() => game!.act({ type: 'next' })}>{canRetire(game.run) ? t.won.on : t.next}</button>
       </div>
     </div>
   {/if}
@@ -270,8 +280,11 @@
     padding: 24px;
     text-align: center;
   }
-  .page > button {
+  .page button:not(.three > *) {
     width: min(100%, 300px);
+  }
+  .split > div {
+    display: contents;
   }
   h1 {
     margin: 0;
@@ -402,5 +415,53 @@
     justify-content: space-between;
     padding: 4px 0;
     border-bottom: 1px solid #2a1a1022;
+  }
+
+  @media (orientation: landscape) {
+    .split {
+      flex-direction: row;
+      justify-content: center;
+      gap: clamp(24px, 6vw, 96px);
+      padding-block: 12px;
+    }
+    .split > div {
+      flex: 0 1 360px;
+      min-width: 0;
+      max-height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .sheet > .primary {
+      position: sticky;
+      bottom: 0;
+      z-index: 1;
+    }
+  }
+  @media (orientation: landscape) and (max-height: 480px) {
+    .page {
+      --big: 174px;
+    }
+    .split > div {
+      gap: 8px;
+    }
+    .sheet {
+      gap: 6px;
+      padding-block: 12px 0;
+    }
+    .sheet > button:last-child {
+      margin-bottom: max(12px, env(safe-area-inset-bottom));
+    }
+  }
+  @media (orientation: landscape) and (min-height: 600px) {
+    .shade {
+      align-items: center;
+    }
+    .sheet {
+      max-height: calc(100% - 48px);
+      padding-bottom: 24px;
+      border: 4px solid var(--edge);
+    }
   }
 </style>

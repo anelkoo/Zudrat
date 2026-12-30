@@ -62,7 +62,7 @@
   }
   .big .figure {
     --rendering: pixelated;
-    width: 232px;
+    width: var(--big, 232px);
   }
   .big .bubble {
     text-align: center;

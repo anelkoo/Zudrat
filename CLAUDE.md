@@ -6,7 +6,7 @@ Roguelike-Kartenspiel auf Basis von Schnapsen (2 Spieler, 20 Karten). Der Spiele
 
 ## Ziel des Prototyps
 
-Normales Schnapsen, 3 Schummeltricks, eine Verdachtsanzeige, in jeder Stage ein anderer Gegner. Alle Gegner, Gäste und Stamperl stehen in [REGELN.md](REGELN.md), die Entscheidungen in [PLAN.md](PLAN.md). Der Prototyp soll nur eine Frage beantworten: Macht es Spaß, beim Schummeln davonzukommen?
+Normales Schnapsen, 4 Schummeltricks, eine Verdachtsanzeige, in jeder Stage ein anderer Gegner. Alle Gegner, Gäste und Stamperl stehen in [REGELN.md](REGELN.md), die Entscheidungen in [PLAN.md](PLAN.md). Der Prototyp soll nur eine Frage beantworten: Macht es Spaß, beim Schummeln davonzukommen?
 
 ## Schnapsen-Regeln
 
@@ -77,6 +77,7 @@ Schummeln geht nur, wenn man selbst ausspielt, und vor der gespielten Karte. Jed
 | **Spicken** | Oberste verdeckte Karte im Stock ansehen | +10 |
 | **Ass im Ärmel** | Eine Handkarte gegen das Ass im Ärmel tauschen | +25 |
 | **Trumpf vertauschen** | Eine Handkarte gegen die offene Trumpfkarte tauschen, ihre Farbe wird Trumpf | +30 |
+| **Spiegel im Bierkrug** | Eine zufällige Handkarte des Gegners sehen, bis sie seine Hand verlässt | +15 |
 
 ### Ass im Ärmel
 
@@ -116,7 +117,8 @@ Schummeln geht nur, wenn man selbst ausspielt, und vor der gespielten Karte. Jed
 ## Technik
 
 - TypeScript, Svelte, Vite, Vitest
-- Hochformat, Touch zuerst, am iPhone über den Home-Bildschirm spielbar (PWA)
+- Hoch- und Querformat, Touch zuerst, am iPhone über den Home-Bildschirm spielbar (PWA). Am PC im Querformat mit Maus und Tastatur.
+- Umgeschaltet wird nur per CSS mit `@media (orientation: landscape)`, damit beim Drehen nichts verloren geht. Jeder Bildschirm braucht beide Layouts.
 - Spiellogik strikt vom UI trennen: reine Funktionen, kein DOM, kein Svelte
 - Zufall nur über einen Generator mit Seed, damit Runs reproduzierbar sind
 - Alle Balancing-Werte in einer einzigen Datei
@@ -155,7 +157,7 @@ Gäste, Gegner, Stoßkarten, Editionen, Gutscheine, Hausregeln, Startpackl, Stuf
 1. Schnapsen-Logik mit Tests, ohne UI
 2. Spielbares UI mit einfachen Rechtecken
 3. Gegner
-4. Verdacht und die 3 Tricks, mit Tests
+4. Verdacht und die Tricks, mit Tests
 5. Erst dann Effekte: Kartenbewegung, Wackeln, Sound
 
 Besonders testen: Farb- und Stichzwang, Ansage ohne Stich, Wertung nach gescheitertem Zudrehen, doppeltes Ass, Trumpfwechsel.

@@ -43,14 +43,18 @@
   <main>
     {#if !way.place}
       <Kiebitz mood="sly">{t.way.ask}</Kiebitz>
+      <div class="options">
       {#each way.options as option, at (at)}
         <button class="option" onclick={() => game.act({ type: 'way', at })}>
           <span class="small"><Thing place={option} /></span>
           <span><strong>{t.ways[option].name}</strong>{t.ways[option].text}</span>
         </button>
       {/each}
+      </div>
     {:else if place}
+      <div class="place">
       <span class="picture"><Thing {place} /></span>
+      <div class="told">
       <h2>{t.places[place].name}</h2>
       <p class="story">{t.places[place].text}</p>
       {#if way.chosen === null}
@@ -66,6 +70,8 @@
         </div>
         <button class="primary go" onclick={() => game.act({ type: 'next' })}>{t.way.on(t.foes[run.foe].name)}</button>
       {/if}
+      </div>
+      </div>
     {/if}
   </main>
   <div class="bottom"><Toast bind:this={toast} /></div>
@@ -126,6 +132,11 @@
     justify-content: safe center;
     gap: 12px;
     padding: 14px 16px;
+  }
+  .options,
+  .place,
+  .told {
+    display: contents;
   }
   .option {
     flex: none;
@@ -208,6 +219,49 @@
     }
     main {
       gap: 8px;
+    }
+  }
+
+  @media (orientation: landscape) {
+    main {
+      align-items: center;
+    }
+    .options {
+      width: min(100%, 1000px);
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .option {
+      grid-template-columns: 1fr;
+      align-content: start;
+      gap: 6px;
+      padding: 10px;
+      text-align: center;
+    }
+    .place {
+      width: min(100%, 900px);
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 24px;
+    }
+    .told {
+      display: grid;
+      gap: 8px;
+    }
+    .story,
+    h2 {
+      text-align: left;
+    }
+  }
+  @media (orientation: landscape) and (min-height: 600px) {
+    .picture {
+      width: 256px;
+      height: 256px;
+    }
+    .small {
+      height: 128px;
     }
   }
 </style>

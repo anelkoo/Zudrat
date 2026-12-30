@@ -8,7 +8,7 @@
   import { canClose, canSwapJack, cardBlock, closePreview, marriageValue, multi, revealsTwin, score, stockSize, targetOf } from '../engine/round.ts'
   import { type Action, giftCalm, payout, step } from '../engine/run.ts'
   import { type DrinkId, canDrink, drinkNeedsCard } from '../engine/drinks.ts'
-  import { type TrickKind, aceAlreadyPlayed, canTrick, sleeveAce, doubleAceCost, trickBlock, trickCost, wouldCatch } from '../engine/tricks.ts'
+  import { TRICKS, type TrickKind, aceAlreadyPlayed, canTrick, sleeveAce, doubleAceCost, trickBlock, trickCost, wouldCatch } from '../engine/tricks.ts'
   import { type Texts } from '../i18n/de.ts'
   import { euro, number } from '../i18n/index.ts'
   import CardView from './CardView.svelte'
@@ -35,7 +35,6 @@
   }
   let { game, t, onMenu, allow = () => true, onActed }: Props = $props()
 
-  const KINDS: TrickKind[] = ['peek', 'swap', 'ace']
   let selectedId: number | null = $state(null)
   let asking = $state<TrickKind | 'close' | DrinkId | null>(null)
   let sheet: 'info' | 'stoss' | null = $state(null)
@@ -59,6 +58,7 @@
   let rule = $derived(ruleText(run, t))
   let notes = $derived(summary(round.log).map(({ who, gain }) => ({ who, text: gainText(gain, t) })).filter((n) => n.text))
   const isHidden = (card: Card) => round.mods.hidden.includes(card.id)
+  const isSeen = (card: Card) => round.mods.showHand || round.spied.includes(card.id)
   let preview = $derived(closePreview(round, 0))
 
   let root: HTMLElement
@@ -67,11 +67,9 @@
   let ms = $derived(prefersReducedMotion.current ? 0 : 220)
   // a finished trick slides over to whoever won it
   let sweep = $derived(round.tricks.at(-1)?.winner === 0 ? 260 : -260)
-  // the tutorial has no landscape layout yet
-  let wide = $derived(!onActed)
   const landscape = new MediaQuery('orientation: landscape')
   /** The opponent sits on top, or on the left in landscape. */
-  const from = (y: number) => (wide && landscape.current && y < 0 ? { x: y, duration: ms } : { y, duration: ms })
+  const from = (y: number) => (landscape.current && y < 0 ? { x: y, duration: ms } : { y, duration: ms })
 
   $effect(() => {
     if (!game.event) return
@@ -90,7 +88,7 @@
     }
   })
 
-  const isTrick = (x: typeof asking): x is TrickKind => KINDS.some((kind) => kind === x)
+  const isTrick = (x: typeof asking): x is TrickKind => TRICKS.some((kind) => kind === x)
   let askedDrink = $derived(asking && asking !== 'close' && !isTrick(asking) ? asking : null)
 
   let hint = $derived.by(() => {
@@ -143,18 +141,20 @@
     const cost = trickCost(run, kind, selected?.id)
     return cost ? `+${cost}` : t.free
   }
+  /** These two do not need a card. */
+  const plain = (kind: TrickKind): kind is 'peek' | 'mirror' => kind === 'peek' || kind === 'mirror'
   const trickReady = (kind: TrickKind) => game.myTurn && canTrick(run, kind, selected?.id)
-  const trickPossible = (kind: TrickKind) => game.myTurn && (kind === 'peek' ? trickReady(kind) : hand.some((c) => canTrick(run, kind, c.id)))
+  const trickPossible = (kind: TrickKind) => game.myTurn && (plain(kind) ? trickReady(kind) : hand.some((c) => canTrick(run, kind, c.id)))
 
   function tapTrick(kind: TrickKind) {
     const block = game.myTurn ? trickBlock(run, kind, selected?.id) : 'wait'
     if (block) return toast.show(t.blocked[block])
-    const action: Action = kind === 'peek' ? { type: kind } : { type: kind, card: selected!.id }
+    const action: Action = plain(kind) ? { type: kind } : { type: kind, card: selected!.id }
     if (!allow(action)) return toast.show(t.blocked.lesson)
     const risky = wouldCatch(run, kind, selected?.id) || (kind === 'ace' && aceAlreadyPlayed(run, ace!))
     if (risky && asking !== kind) asking = kind
     else {
-      if (kind !== 'peek') selectedId = null
+      if (!plain(kind)) selectedId = null
       act(action)
     }
   }
@@ -169,6 +169,28 @@
     else toast.show(round.closed || !round.stock.length ? t.blocked.closed : t.blocked.needsCard)
   }
 
+  let mayMove = $derived(game.myTurn && !askedDrink)
+  let mayJack = $derived(mayMove && canSwapJack(round, 0))
+  let mayClose = $derived(mayMove && canClose(round, 0))
+  const KEYS: Record<TrickKind, string> = { peek: 'Q', swap: 'W', ace: 'E', mirror: 'R' }
+
+  /** The same as a click on the button. A key that is held down does nothing more. */
+  function onkeydown(e: KeyboardEvent) {
+    if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || document.querySelector('[role=dialog]')) return
+    const key = e.key.toUpperCase()
+    const card = /^[1-9]$/.test(key) && hand[Number(key) - 1]
+    const kind = TRICKS.find((k) => KEYS[k] === key)
+    if (card) tapCard(card)
+    else if (kind) tapTrick(kind)
+    else if (key === 'T' && mayJack) act({ type: 'jack' })
+    else if (key === 'Z' && mayClose) tapClose()
+    else if (key === 'ESCAPE') {
+      if (asking || selected) asking = selectedId = null
+      // in the tutorial this would skip everything
+      else if (!onActed) onMenu()
+    }
+  }
+
   function tapClose() {
     if (!allow({ type: 'close' })) return toast.show(t.blocked.lesson)
     if (asking === 'close') act({ type: 'close' })
@@ -176,7 +198,9 @@
   }
 </script>
 
-<div class={['table', { wide }]} bind:this={root}>
+<svelte:window {onkeydown} />
+
+<div class="table" bind:this={root}>
   <header>
     <dl>
       <div><dt>{t.stage}</dt><dd>{run.stage}</dd></div>
@@ -184,7 +208,7 @@
       <div><dt>{t.money}</dt><dd class={{ minus: run.money < 0 }}>{euro(run.money)}</dd></div>
     </dl>
     <button class="heads" onclick={() => (sheet = 'info')} aria-label={t.info.open}>
-      {#each run.guests as guest (guest)}<span class={{ away: guest === round.mods.away, active: notes.some((n) => n.who === guest) }}><Guest {guest} /></span>{:else}
+      {#each run.guests as guest (guest)}<span title="{t.guests[guest].name}: {t.guests[guest].text}" class={{ away: guest === round.mods.away, active: notes.some((n) => n.who === guest) }}><Guest {guest} /></span>{:else}
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h12v16H3zM9 5V2h12v16h-6" /></svg>
       {/each}
     </button>
@@ -200,8 +224,8 @@
       {#if run.bossRule}<em>{t.bossRules[run.bossRule].name}: {t.bossRules[run.bossRule].text}</em>{/if}
     </p>
     <p class={['quote', { empty: !game.quote }]} aria-live="polite">{game.quoteText(t)}</p>
-    <div class={['backs', { seen: round.mods.showHand }]}>
-      {#each round.hands[1] as card (card.id)}<CardView card={round.mods.showHand ? card : null} {t} />{/each}
+    <div class={['backs', { seen: round.hands[1].some(isSeen) }]}>
+      {#each round.hands[1] as card (card.id)}<CardView card={isSeen(card) ? card : null} {t} />{/each}
     </div>
   </section>
 
@@ -255,20 +279,21 @@
           </button>
         {/if}
         {#each run.drinks as drink, i (`${drink}${i}`)}
-          <button class={['drink', { armed: asking === drink }]} aria-label={t.drinks[drink].name} title={t.drinks[drink].name} onclick={() => tapDrink(drink)}>
+          <button class={['drink', { armed: asking === drink }]} aria-label={t.drinks[drink].name} title="{t.drinks[drink].name}: {t.drinks[drink].text}" onclick={() => tapDrink(drink)}>
             <Glass {drink} />
           </button>
         {/each}
       </div>
     {/if}
     <div class="tricks">
-      {#each KINDS as kind (kind)}
+      {#each TRICKS as kind (kind)}
         <button
           class={['trick', { danger: trickPossible(kind) && wouldCatch(run, kind, selected?.id), armed: asking === kind, blocked: !trickReady(kind) }]}
           aria-disabled={!trickReady(kind)}
+          aria-keyshortcuts={KEYS[kind]}
           onclick={() => tapTrick(kind)}
         >
-          {t.tricks[kind]}<small>{price(kind)}{#if kind === 'ace' && inSleeve}<span class="suit" role="img" aria-label={t.suits[inSleeve]}><SuitIcon suit={inSleeve} /></span>{/if}</small>
+          <span class="name">{t.tricks[kind]} <kbd aria-hidden="true">{KEYS[kind]}</kbd></span><small>{price(kind)}{#if kind === 'ace' && inSleeve}<span class="suit" role="img" aria-label={t.suits[inSleeve]}><SuitIcon suit={inSleeve} /></span>{/if}</small>
         </button>
       {/each}
     </div>
@@ -277,15 +302,15 @@
   <section class="own" aria-label={t.yourHand}>
     <div class="moves">
       <p class="hint" aria-live="polite">{hint}</p>
-      {#if game.myTurn && !askedDrink && canSwapJack(round, 0)}
-        <button onclick={() => act({ type: 'jack' })}>{t.jack}</button>
+      {#if mayJack}
+        <button aria-keyshortcuts="T" onclick={() => act({ type: 'jack' })}>{t.jack} <kbd aria-hidden="true">T</kbd></button>
       {/if}
-      {#if game.myTurn && !askedDrink && canClose(round, 0)}
-        <button class={{ armed: asking === 'close' }} onclick={tapClose}>{t.close}</button>
+      {#if mayClose}
+        <button aria-keyshortcuts="Z" class={{ armed: asking === 'close' }} onclick={tapClose}>{t.close} <kbd aria-hidden="true">Z</kbd></button>
       {/if}
     </div>
     <div class="hand" style:--n={Math.max(5, hand.length)}>
-      {#each hand as card (card.id)}
+      {#each hand as card, i (card.id)}
         <button
           class={['handcard', { lifted: selected === card, forbidden: game.myTurn && !game.legal.includes(card) }]}
           animate:flip={{ duration: ms }}
@@ -296,6 +321,7 @@
           onclick={() => tapCard(card)}
         >
           <CardView card={isHidden(card) ? null : card} {t} />
+          {#if i < 9}<kbd aria-hidden="true">{i + 1}</kbd>{/if}
         </button>
       {/each}
     </div>
@@ -681,8 +707,8 @@
   .tricks {
     grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
     margin-top: 6px;
   }
   .trick {
@@ -762,8 +788,7 @@
       font-size: 13px;
     }
     .tricks {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 6px;
+      gap: 5px;
     }
     .trick {
       padding: 2px;
@@ -799,6 +824,7 @@
     }
   }
   .handcard {
+    position: relative;
     min-height: 0;
     padding: 0;
     border: 0;
@@ -811,99 +837,112 @@
     transform: translateY(-14px);
     outline: 3px solid var(--gold);
   }
-  .forbidden {
+  .handcard kbd {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+  }
+  .forbidden,
+  .forbidden:hover:not(.blocked) {
     filter: brightness(0.6) saturate(0.4);
+  }
+  @media (hover: hover) {
+    .handcard:hover:not(.lifted, .forbidden) {
+      transform: translateY(-6px);
+    }
   }
 
   /* opponent on the left, cloth and hand in the middle, everything to press on the right */
   @media (orientation: landscape) {
-    .wide {
+    .table {
       --side: clamp(160px, 24cqw, 340px);
-      --mid: (100cqw - 2 * var(--side));
+      /* the tutorial needs more room on the left for what the Kiebitz says */
+      --left: var(--lesson, var(--side));
+      --mid: (100cqw - var(--left) - var(--side));
       /* the height has to fit the hand below the cloth, the width the stock and the peeked cards beside the played ones */
       --card: min((100cqh - 150px) / 3.6, (var(--mid) - 32px) / 5.7, 192px);
       --cw: round(down, var(--card), 4px);
       --text: clamp(13px, 2.1cqh, 21px);
-      grid-template-columns: clamp(160px, 24%, 340px) minmax(0, 1fr) clamp(160px, 24%, 340px);
+      grid-template-columns: var(--lesson, clamp(160px, 24%, 340px)) minmax(0, 1fr) clamp(160px, 24%, 340px);
       grid-template-rows: auto minmax(0, 1fr) auto auto;
       padding-bottom: max(8px, env(safe-area-inset-bottom));
     }
-    .wide header {
+    .table header {
       grid-column: 1 / -1;
       padding-block: 0;
     }
-    .wide dt {
+    .table dt {
       font-size: max(12px, var(--text) * 0.85);
     }
-    .wide dd {
+    .table dd {
       font-size: max(18px, var(--text) * 1.2);
     }
 
-    .wide .opponent {
+    .table .opponent {
       grid-area: 2 / 1 / -1 / 2;
       grid-template-columns: auto minmax(0, 1fr);
       align-content: start;
       gap: 6px 8px;
       padding: 8px 8px 0;
     }
-    .wide .portrait {
+    .table .portrait {
       grid-row: auto;
       width: clamp(60px, min(18cqh, 9cqw), 116px);
     }
-    .wide .foe,
-    .wide .backs {
+    .table .foe,
+    .table .backs {
       order: 1;
       grid-column: 1 / -1;
       margin: 0;
     }
-    .wide .foe {
+    .table .foe {
       font-size: calc(var(--text) * 0.93);
     }
-    .wide .foe strong {
+    .table .foe strong {
       font-size: calc(var(--text) * 1.15);
     }
-    .wide .quote {
+    .table .quote {
       padding: 4px 6px;
       font-size: var(--text);
     }
-    .wide .backs {
-      --cw: min(7cqh, (var(--side) - 40px) / 6);
+    .table .backs {
+      --cw: min(7cqh, (var(--left) - 40px) / 6);
     }
-    .wide .seen {
-      --cw: min(12cqh, (var(--side) - 40px) / 6);
+    .table .seen {
+      --cw: min(12cqh, (var(--left) - 40px) / 6);
     }
 
-    .wide .middle {
+    .table .middle {
       grid-area: 2 / 2;
       margin: 0;
       padding: 0 12px;
       border: 4px solid var(--edge);
     }
-    .wide .scores p {
+    .table .scores p {
       font-size: var(--text);
     }
-    .wide .scores strong {
+    .table .scores strong {
       font-size: calc(var(--text) * 1.4);
     }
-    .wide .scores small {
+    .table .scores small {
       font-size: var(--text);
     }
-    .wide .stock {
+    .table .stock {
       height: calc(var(--cw) * 1.5 + var(--text) * 2.6 + 10px);
     }
-    .wide .next {
+    .table .next {
       --cw: calc(var(--card) / 2);
     }
-    .wide .trump {
+    .table .trump {
       font-size: var(--text);
     }
 
     /* its parts go to the middle and to the right */
-    .wide .own,
-    .wide .moves {
+    .table .own,
+    .table .moves {
       display: contents;
     }
-    .wide .hint {
+    .table .hint {
       grid-area: 3 / 2;
       align-self: center;
       min-height: 2.5em;
@@ -913,37 +952,37 @@
       text-align: center;
       font-size: var(--text);
     }
-    .wide .hand {
+    .table .hand {
       --cw: min(var(--card), (var(--mid) - 16px) / var(--n) - 4px);
       grid-area: 4 / 2;
       gap: 4px;
     }
 
-    .wide .cheating {
+    .table .cheating {
       /* the toast belongs to the whole table here */
       position: static;
       grid-area: 2 / 3 / -1 / 4;
       grid-template-columns: minmax(0, 1fr);
       align-content: start;
-      row-gap: 6px;
-      padding: 8px 12px 0;
+      row-gap: 4px;
+      padding: 4px 12px 0;
     }
-    .wide :global(.toast) {
-      inset: auto calc(var(--side) + 12px) calc(var(--card) * 1.5 + 32px);
+    .table :global(.toast) {
+      inset: auto calc(var(--side) + 12px) calc(var(--card) * 1.5 + 32px) calc(var(--left) + 12px);
     }
-    .wide .meter {
+    .table .meter {
       font-size: var(--text);
     }
-    .wide .drink {
+    .table .drink {
       flex: 0 1 max(44px, 6cqh);
       min-width: 0;
     }
-    .wide .tricks {
+    .table .tricks {
       grid-template-columns: minmax(0, 1fr);
       gap: 4px;
       margin: 0;
     }
-    .wide .trick {
+    .table .trick {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -953,11 +992,11 @@
       text-align: left;
       font-size: var(--text);
     }
-    .wide .trick small {
+    .table .trick small {
       flex: none;
       font-size: inherit;
     }
-    .wide .moves button {
+    .table .moves button {
       grid-area: 4 / 3;
       place-self: end;
       width: calc(50% - 15px);
@@ -966,37 +1005,37 @@
       padding: 2px 4px;
       font-size: var(--text);
     }
-    .wide .moves button:first-of-type {
+    .table .moves button:first-of-type {
       justify-self: start;
     }
-    .wide .moves button:only-of-type {
+    .table .moves button:only-of-type {
       width: calc(100% - 24px);
     }
 
     /* room for the big portrait, twice its 116 dots */
     @container (height >= 680px) {
-      .wide .opponent {
+      .table .opponent {
         grid-template-columns: minmax(0, 1fr);
         /* a new saying does not move the rest */
         grid-template-rows: auto minmax(64px, auto);
         padding: 16px 16px 0;
       }
-      .wide .portrait {
+      .table .portrait {
         justify-self: center;
         width: min(232px, 100%);
       }
-      .wide .quote {
+      .table .quote {
         padding: 8px 12px;
         font-size: calc(var(--text) * 1.1);
       }
-      .wide .cheating {
+      .table .cheating {
         row-gap: 12px;
         padding-top: 16px;
       }
-      .wide .tricks {
+      .table .tricks {
         gap: 8px;
       }
-      .wide .trick {
+      .table .trick {
         padding-inline: 12px;
       }
     }

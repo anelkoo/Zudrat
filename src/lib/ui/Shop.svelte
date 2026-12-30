@@ -99,6 +99,7 @@
             class={['seat', GUESTS[guest].rarity, { chosen: same(shown, { kind: 'seat', id: guest }) }]}
             aria-pressed={same(shown, { kind: 'seat', id: guest })}
             aria-label="{t.guests[guest].name}, {t.rarity[GUESTS[guest].rarity]}"
+            title="{t.guests[guest].name}: {t.guests[guest].text}"
             onclick={() => (picked = { kind: 'seat', id: guest })}><Guest {guest} /></button
           >
         {:else}
@@ -114,24 +115,19 @@
     {#if shop.free}
       <Kiebitz mood="happy">{t.shop.freeText}</Kiebitz>
     {:else}
-      <div class="next">
-        <span class="foe"><Opponent mood={0} foe={run.foe} /></span>
-        <p>
-          <small>{t.shop.nextFoe}{isBossStage(run.stage) ? `: ${isFinalStage(run.stage) ? t.finalBoss : t.boss}` : ''}</small>
-          <strong>{t.foes[run.foe].name}</strong>
-          {t.foes[run.foe].text}
-          {#if run.bossRule}<em>{t.bossRules[run.bossRule].name}: {t.bossRules[run.bossRule].text}</em>{/if}
-        </p>
-      </div>
+      {@render foe()}
       <div class="tip"><Kiebitz mood="sly">{t.tips[run.foe]}</Kiebitz></div>
     {/if}
 
+    <div class={['group', { alone: shop.free }]}>
     {#if !shop.free}<h2>{t.shop.guests}</h2>{/if}
     <div class={['wares', { many: shop.guests.length > 3 }]}>
       {#each shop.guests as id (id)}{@render tile({ kind: 'guest', id })}{:else}<p class="none">{shop.free ? '' : t.shop.soldOut}</p>{/each}
     </div>
+    </div>
 
     {#if !shop.free}
+      <div class="group more">
       <div class="heads">
         <h2>{t.shop.stoss} <small>{run.stoss.length}/{pocketOf(run)}</small></h2>
         <h2>{t.shop.voucher}</h2>
@@ -153,6 +149,7 @@
         {/each}
         {#if shop.pack}{@render tile({ kind: 'pack', id: shop.pack })}{:else}<p class="none">{t.shop.soldOut}</p>{/if}
       </div>
+      </div>
       <button class={['reroll', { blocked: !canShop(run, { type: 'reroll' }) }]} aria-disabled={!canShop(run, { type: 'reroll' })} onclick={() => act({ type: 'reroll' }, rerollPrice(run))}>
         {t.shop.reroll(euro(rerollPrice(run)))}
       </button>
@@ -161,6 +158,7 @@
 
   <footer>
     <Toast bind:this={toast} />
+    {#if !shop.free}<div class="beside">{@render foe()}</div>{/if}
     {#if shown}
       <div class={['detail', guest && GUESTS[guest].rarity]} aria-live="polite">
         <h3>{textOf(shown).name}</h3>
@@ -187,6 +185,18 @@
   {#if sheet === 'stoss'}<Stoss {run} {t} onUse={(action) => game.act(action)} onClose={() => (sheet = null)} />{/if}
 </div>
 
+{#snippet foe()}
+  <div class="next">
+    <span class="foe"><Opponent mood={0} foe={run.foe} /></span>
+    <p>
+      <small>{t.shop.nextFoe}{isBossStage(run.stage) ? `: ${isFinalStage(run.stage) ? t.finalBoss : t.boss}` : ''}</small>
+      <strong>{t.foes[run.foe].name}</strong>
+      {t.foes[run.foe].text}
+      {#if run.bossRule}<em>{t.bossRules[run.bossRule].name}: {t.bossRules[run.bossRule].text}</em>{/if}
+    </p>
+  </div>
+{/snippet}
+
 {#snippet rarity(guest: GuestId)}
   <span class="rarity"><i aria-hidden="true">{'■'.repeat(RARITIES.indexOf(GUESTS[guest].rarity) + 1)}</i> {t.rarity[GUESTS[guest].rarity]}</span>
 {/snippet}
@@ -195,6 +205,7 @@
   <button
     class={['tile', ware.kind, ware.kind === 'guest' && GUESTS[ware.id].rarity, { chosen: same(shown, ware) }]}
     aria-pressed={same(shown, ware)}
+    title="{textOf(ware).name}: {textOf(ware).text}"
     onclick={() => (picked = ware)}
   >
     <span class="picture">
@@ -327,6 +338,12 @@
     fill: #d6a87a66;
   }
 
+  .group {
+    display: contents;
+  }
+  .beside {
+    display: none;
+  }
   .scroll {
     overflow-y: auto;
     display: grid;
@@ -534,6 +551,139 @@
     .detail > p:not(.kind) {
       font-size: 16px;
       line-height: 1.2;
+    }
+  }
+
+  /* what is on offer on the left, what it does and where it goes on the right */
+  @media (orientation: landscape) {
+    .shop {
+      grid-template-columns: minmax(0, 1fr) clamp(260px, 34%, 420px);
+      grid-template-rows: auto auto minmax(0, 1fr);
+    }
+    header {
+      grid-column: 1 / -1;
+    }
+    .scroll {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 16px;
+      align-items: start;
+    }
+    .scroll > .next {
+      display: none;
+    }
+    .scroll > :global(.kiebitz),
+    .tip,
+    .alone {
+      grid-column: 1 / -1;
+    }
+    .group {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+    }
+    .more {
+      grid-row: span 2;
+    }
+    .many {
+      margin-inline: -4px;
+      padding-inline: 4px;
+    }
+    .tile {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .tile.guest .picture {
+      width: clamp(56px, 16vh, 128px);
+      max-width: 100%;
+    }
+    footer {
+      grid-area: 2 / 2 / -1 / 3;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      border-left: 4px solid var(--edge);
+    }
+    .beside {
+      display: block;
+      padding: 8px 12px 0;
+    }
+    .detail {
+      grid-row: 2;
+      align-self: start;
+      max-height: 100%;
+      overflow-y: auto;
+    }
+    .go {
+      grid-row: 3;
+    }
+    footer :global(.toast) {
+      bottom: 72px;
+    }
+  }
+  @media (orientation: landscape) and (max-height: 480px) {
+    header {
+      min-height: 0;
+    }
+    .stammtisch {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-block: 2px 4px;
+    }
+    .stammtisch h2 {
+      flex: 0 0 110px;
+      font-size: 14px;
+    }
+    .seats {
+      flex: 1;
+      margin: 0;
+    }
+    .seat {
+      max-width: 44px;
+    }
+    .scroll {
+      row-gap: 6px;
+      padding-block: 6px;
+    }
+    .tip {
+      order: 1;
+    }
+    .group {
+      gap: 5px;
+    }
+    .group h2 {
+      font-size: 12px;
+    }
+    .tile {
+      grid-template-rows: auto minmax(2.1em, auto) auto;
+      gap: 1px;
+      padding-bottom: 2px;
+      font-size: 13px;
+    }
+    .name {
+      font-size: 13px;
+    }
+    .price {
+      padding: 0 8px;
+      font-size: 14px;
+    }
+    /* only the squares, the word is next to the description */
+    .tile .rarity {
+      font-size: 0;
+    }
+    .more .picture {
+      height: 36px;
+      padding: 2px calc(50% - 16px);
+    }
+    .beside .next {
+      grid-template-columns: 56px minmax(0, 1fr);
+      font-size: 13px;
+    }
+    .beside .foe {
+      height: 56px;
+    }
+    .detail {
+      padding-inline: 12px;
+    }
+    .detail > p:not(.kind) {
+      font-size: 14px;
     }
   }
 </style>

@@ -158,4 +158,20 @@
   footer button {
     margin: 0 16px;
   }
+
+  @media (orientation: landscape) {
+    .collection {
+      grid-template-columns: minmax(0, 1fr) clamp(220px, 32%, 380px);
+      grid-template-rows: auto auto minmax(0, 1fr);
+    }
+    footer {
+      grid-area: 1 / 2 / -1 / 3;
+      grid-template-rows: minmax(0, 1fr) auto;
+    }
+    .text {
+      align-self: start;
+      max-height: 100%;
+      overflow-y: auto;
+    }
+  }
 </style>
