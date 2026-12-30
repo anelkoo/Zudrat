@@ -1,13 +1,14 @@
 import { type Suit, falseAce, sameFace } from './cards.ts'
 import { CONFIG } from './config.ts'
 import { cheatFactor, emit, perks, total } from './perks.ts'
-import { isLeading, playedCards, stockUsable } from './round.ts'
+import { pick } from './rng.ts'
+import { isLeading, playedCards, stockSize, stockUsable } from './round.ts'
 import { type Run, raise } from './run.ts'
 
-/** peek: look at the stock. swap: trade a hand card for the open trump. ace: the ace up the sleeve. */
-export const TRICKS = ['peek', 'swap', 'ace'] as const
+/** peek: look at the stock. swap: trade a hand card for the open trump. ace: the ace up the sleeve. mirror: see a card of the opponent. */
+export const TRICKS = ['peek', 'swap', 'ace', 'mirror'] as const
 export type TrickKind = (typeof TRICKS)[number]
-export type Trick = { type: 'peek' } | { type: 'swap'; card: number } | { type: 'ace'; card: number }
+export type Trick = { type: 'peek' | 'mirror' } | { type: 'swap'; card: number } | { type: 'ace'; card: number }
 
 export const attention = (stage: number, base: number) => Math.round(base * (1 + CONFIG.attentionPerStage * (stage - 1)))
 
@@ -20,7 +21,7 @@ export const sleeveAce = (run: Run): Suit | null =>
 function foeFactor(run: Run, kind: TrickKind, cardId?: number): number {
   const { mods, tricks, trumpCard, hands } = run.round
   const taken = kind === 'ace' ? sleeveAce(run) : kind === 'swap' ? trumpCard?.suit : null
-  const given = kind === 'peek' ? null : hands[0].find((c) => c.id === cardId)?.suit
+  const given = hands[0].find((c) => c.id === cardId)?.suit
   return (
     mods.cheatFactor *
     (taken === 'heart' || given === 'heart' ? mods.heartFactor : 1) *
@@ -48,6 +49,8 @@ export type TrickBlock =
   | 'banned'
   | 'used'
   | 'closed'
+  | 'emptyStock'
+  | 'handSeen'
   | 'allSeen'
   | 'fewCards'
   | 'houseTrump'
@@ -62,6 +65,8 @@ export function trickBlock(run: Run, kind: TrickKind, cardId?: number): TrickBlo
   if (!isLeading(r, 0)) return 'answering'
   if (r.mods.banned === kind) return 'banned'
   if (kind === 'ace' ? !r.aces.length : r.cheated.includes(kind)) return 'used'
+  // with an empty stock the cards can be counted anyway
+  if (kind === 'mirror') return !stockSize(r) ? 'emptyStock' : r.mods.showHand ? 'handSeen' : null
   if (kind === 'ace') {
     if (sleeveAce(run) === null) return 'realAce'
   } else if (r.closed) return 'closed'
@@ -83,6 +88,7 @@ export function doTrick(run: Run, trick: Trick) {
   const cost = trickCost(run, trick.type, cardId)
   const at = hand.findIndex((c) => c.id === cardId)
   if (trick.type === 'peek') r.peeked.push(r.stock.find((c) => !r.peeked.includes(c.id))!.id)
+  else if (trick.type === 'mirror') r.spied.push(pick(run.rng, r.hands[1]).id)
   else if (trick.type === 'swap') {
     ;[hand[at], r.trumpCard] = [r.trumpCard!, hand[at]]
     r.trump = r.trumpCard.suit

@@ -51,7 +51,7 @@ export const noProgress = (): Progress => ({
 })
 
 const union = <T>(a: T[], b: readonly T[]) => (b.every((x) => a.includes(x)) ? a : [...new Set([...a, ...b])])
-const cheatsOf = (run: Run) => run.used.peek + run.used.swap + run.used.ace
+const cheatsOf = (run: Run) => Object.values(run.used).reduce((sum, n) => sum + n, 0)
 
 /** before is null when the run starts. Runs with a given number only fill the collection. */
 export function track(p: Progress, before: Run | null, run: Run, action?: Action): Progress {

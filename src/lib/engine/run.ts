@@ -110,7 +110,7 @@ export function newRun(seed: number): Run {
     deck: DECK.map((c) => ({ ...c })),
     nextId: DECK.length,
     suspicion: 0,
-    used: { peek: 0, swap: 0, ace: 0 },
+    used: { peek: 0, swap: 0, ace: 0, mirror: 0 },
     honest: true,
     guests: [],
     grown: {},
@@ -291,6 +291,9 @@ function settle(run: Run) {
 /** Only right after beating the first final boss. */
 export const canRetire = (run: Run) => !run.over && !run.shop && !run.way && run.stage === CONFIG.finalEvery && matchWinner(run) === 0
 
+/** Money for a won match in which the opponent got no game point. */
+export const sweepReward = (run: Run) => (run.match[1] === 0 ? CONFIG.cleanSweep : 0)
+
 /** What a won match brings on top, see goOn(). */
 export const interest = (run: Run) =>
   perks(run).some((p) => p.noInterest) ? 0 : interestOf(run.money, 1 / CONFIG.interest.per, CONFIG.interest.max + total(run, 'interest'))
@@ -301,7 +304,7 @@ function goOn(run: Run) {
     if (!run.round.result) throw new Error('round is still running')
     if (matchWinner(run) === 0) {
       const reward = rewardFor(run.stage)
-      run.money += reward
+      run.money += reward + sweepReward(run)
       run.money += interest(run)
       // back in time for the tavern
       run.round.mods.away = null

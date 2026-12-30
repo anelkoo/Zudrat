@@ -134,4 +134,38 @@
     grid-template-columns: 1fr 1fr;
     gap: 8px;
   }
+
+  @media (orientation: landscape) {
+    .sheet {
+      width: min(100%, 760px);
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      column-gap: 16px;
+    }
+    .parcel,
+    h2,
+    .sheet > p {
+      grid-column: 1 / -1;
+    }
+    .items {
+      grid-row: span 2;
+    }
+    .items button {
+      height: 100%;
+      min-height: 118px;
+    }
+  }
+  @media (orientation: landscape) and (max-height: 480px) {
+    .parcel {
+      display: none;
+    }
+  }
+  @media (orientation: landscape) and (min-height: 600px) {
+    .shade {
+      align-items: center;
+    }
+    .sheet {
+      padding-bottom: 16px;
+      border: 4px solid var(--edge);
+    }
+  }
 </style>

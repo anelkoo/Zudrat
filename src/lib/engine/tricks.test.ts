@@ -46,7 +46,7 @@ test('several different tricks in one turn add up, each works once per round', (
   run = step(run, { type: 'play', card: sK.id })
   expect(run.round).toMatchObject({ turn: 0, lead: null })
   expect(run.round.hands[0].flatMap((c) => (['peek', 'swap', 'ace'] as const).filter((k) => canTrick(run, k, c.id)))).toEqual([])
-  expect(run.used).toEqual({ peek: 1, swap: 1, ace: 1 })
+  expect(run.used).toEqual({ peek: 1, swap: 1, ace: 1, mirror: 0 })
 })
 
 test('with a closed or empty stock only the ace is left', () => {
@@ -279,4 +279,34 @@ test('two real aces are fine, so a trick with them can be a gift', () => {
   run.round.hands[0][0] = cQ
   run.round.tricks.push({ leader: 0, winner: 0, cards: [{ id: 20, suit: 'heart', rank: 'A' }, card('heart', 'Q')] })
   expect(giftCalm(run, hK)).toBe(7)
+})
+
+test('the beer mug shows a card of the opponent until it leaves the hand', () => {
+  const run = step(setup(), { type: 'mirror' })
+  expect(run.round.spied).toHaveLength(1)
+  expect(run.round.hands[1].map((c) => c.id)).toContain(run.round.spied[0])
+  expect(run).toMatchObject({ suspicion: CONFIG.tricks.mirror, honest: false, used: { mirror: 1 } })
+  expect(trickBlock(run, 'mirror')).toBe('used')
+  // the same run always shows the same card
+  expect(step(setup(), { type: 'mirror' }).round.spied).toEqual(run.round.spied)
+  const led = step(run, { type: 'play', card: hK.id })
+  const answered = step(led, { type: 'play', card: run.round.spied[0] })
+  expect(answered.round.hands[1].some((c) => run.round.spied.includes(c.id))).toBe(false)
+})
+
+test('the beer mug works with a closed stock, not with an empty one or when the hand is open', () => {
+  expect(trickBlock(step(setup(), { type: 'close' }), 'mirror')).toBeNull()
+  const change = (round: Partial<Round>) => trickBlock({ ...setup(), round: { ...setup().round, ...round } }, 'mirror')
+  expect(change({ stock: [], trumpCard: null })).toBe('emptyStock')
+  expect(change({ mods: { ...setup().round.mods, showHand: true } })).toBe('handSeen')
+  expect(change({ mods: { ...setup().round.mods, banned: 'mirror' } })).toBe('banned')
+  expect(change({ lead: hA })).toBe('answering')
+})
+
+test('the beer mug costs the same with a heart rule and the opponent does not notice it', () => {
+  const run = setup()
+  run.round.mods.heartFactor = 2
+  expect(trickCost(run, 'mirror', hK.id)).toBe(CONFIG.tricks.mirror * 2)
+  expect(trickCost(run, 'mirror')).toBe(CONFIG.tricks.mirror)
+  expect(viewFor(step(setup(), { type: 'mirror' }).round, 1)).toEqual(viewFor(setup().round, 1))
 })

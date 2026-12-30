@@ -15,7 +15,7 @@ export default defineConfig({
         name: 'Zudrat',
         short_name: 'Zudrat',
         display: 'standalone',
-        orientation: 'portrait',
+        orientation: 'any',
         background_color: '#2b1a10',
         theme_color: '#2b1a10',
         icons: [

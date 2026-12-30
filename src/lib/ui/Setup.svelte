@@ -36,6 +36,7 @@
 
 <div class="setup">
   <main>
+    <div>
     <h1>{t.setup.title}</h1>
     <h2>{t.setup.start}</h2>
     <div class="starts">
@@ -46,6 +47,8 @@
         </button>
       {/each}
     </div>
+    </div>
+    <div>
     <p class="text" aria-live="polite"><strong>{t.starts[start].name}</strong>{t.starts[start].text}</p>
 
     <h2>{t.setup.level}</h2>
@@ -63,6 +66,7 @@
       <input type="text" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder={t.setup.seedHint} bind:value={word} />
     </label>
     {#if word.trim()}<p class="note">{t.setup.seedText}</p>{/if}
+    </div>
   </main>
   <footer>
     <Toast bind:this={toast} />
@@ -85,6 +89,9 @@
     grid-auto-rows: max-content;
     gap: 8px;
     padding: 14px 16px;
+  }
+  main > div {
+    display: contents;
   }
   h1 {
     margin: 0;
@@ -187,5 +194,22 @@
   }
   footer .note {
     grid-column: 1 / -1;
+  }
+
+  @media (orientation: landscape) {
+    main {
+      grid-template-columns: repeat(2, minmax(0, 480px));
+      justify-content: center;
+      gap: 24px;
+    }
+    main > div {
+      display: grid;
+      align-content: start;
+      gap: 8px;
+    }
+    footer {
+      grid-template-columns: minmax(0, 320px) minmax(0, 640px);
+      justify-content: center;
+    }
   }
 </style>

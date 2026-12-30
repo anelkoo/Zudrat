@@ -100,4 +100,28 @@
   button {
     flex: none;
   }
+
+  @media (orientation: landscape) {
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 620px) minmax(0, 280px);
+      grid-auto-rows: max-content;
+      align-content: safe center;
+      align-items: center;
+      padding-block: 6px;
+    }
+    h1,
+    button {
+      grid-column: 1 / -1;
+    }
+    dl {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 24px;
+    }
+    /* the last row of the second column */
+    dl div:nth-last-child(2) {
+      border: 0;
+    }
+  }
 </style>

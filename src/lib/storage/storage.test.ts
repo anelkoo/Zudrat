@@ -209,3 +209,14 @@ test('only one window gets the lock', async () => {
   expect(await claimWindow(locks)).toBe(true)
   expect(await claimWindow(locks)).toBe(false)
 })
+
+test('a save from before the beer mug goes on in the same round', async () => {
+  const run = simulate(3, { limit: 60, buys: true }, 3)
+  const old: any = structuredClone({ ...run, over: null })
+  delete old.round.spied
+  delete old.used.mirror
+  const data = JSON.stringify(old)
+  const slots = memory()
+  slots.data.set('run-a', { version: 6, seq: 1, data, sum: checksum(`6|1|${data}`) })
+  expect((await new Saver(slots).load()).run).toEqual({ ...run, over: null })
+})

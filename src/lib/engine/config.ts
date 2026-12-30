@@ -19,7 +19,7 @@ export const CONFIG = {
   maxDeck: 40,
   caughtAt: 100,
   /** Suspicion each trick costs in stage 1. */
-  tricks: { peek: 10, swap: 30, ace: 25 },
+  tricks: { peek: 10, swap: 30, ace: 25, mirror: 15 },
   doubleAce: 35,
   /** Everything gets this much more expensive per stage. */
   attentionPerStage: 0.12,
@@ -33,6 +33,8 @@ export const CONFIG = {
   finalEvery: 9,
   bossReward: 25,
   finalReward: 50,
+  /** For a won match in which the opponent got no game point. That is about every second one, so it stays small. */
+  cleanSweep: 10,
   /** For winning against the stronger opponent, see ways.ts. */
   betReward: 35,
   /** One number per level, the last one stays. See levelOf(). */

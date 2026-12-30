@@ -11,7 +11,7 @@
   },
   "app": {
     "windows": [
-      { "title": "Zudrat", "width": 460, "height": 860, "minWidth": 340, "minHeight": 640 }
+      { "title": "Zudrat", "width": 1280, "height": 720, "minWidth": 667, "minHeight": 375, "center": true }
     ],
     "security": {
       "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost"

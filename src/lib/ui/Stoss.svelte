@@ -123,4 +123,14 @@
     background: none;
     box-shadow: none;
   }
+
+  @media (orientation: landscape) and (max-height: 480px) {
+    .picture {
+      width: 44px;
+      height: 44px;
+    }
+    .text {
+      margin-top: 4px;
+    }
+  }
 </style>

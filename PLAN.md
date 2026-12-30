@@ -24,7 +24,7 @@ Ergänzt die Spielregeln aus der CLAUDE.md. Wo sich beide widersprechen, gilt di
 ### Tricks
 
 - Mehrere verschiedene Tricks im selben Zug sind erlaubt, die Kosten addieren sich.
-- Bei leerem oder zugedrehtem Stock geht nur noch das Ass im Ärmel.
+- Bei zugedrehtem Stock gehen nur noch das Ass im Ärmel und der Bierkrug, bei leerem nur das Ass.
 - Eine gespickte Karte bleibt sichtbar, bis sie gezogen wird.
 - Doppeltes Ass: Nur in Stichen gespielte Karten zählen, die offene Trumpfkarte nicht. Ist das echte Ass schon gefallen, warnt der Button vor den +35.
 - Der Gegner deckt ein doppeltes Ass nicht absichtlich auf, er kommentiert es nur.
@@ -40,7 +40,9 @@ Ergänzt die Spielregeln aus der CLAUDE.md. Wo sich beide widersprechen, gilt di
 - Karte antippen hebt sie an, zweiter Tipp spielt sie. Verbotene Karten sind ausgegraut.
 - Zudrehen: Der erste Tipp zeigt möglichen Gewinn und Verlust, der zweite dreht zu.
 - Die Punktestände beider Spieler sind sichtbar.
-- Am Desktop ein Fenster im Hochformat, mit Maus bedienbar.
+- Hoch- und Querformat. Das Handy dreht mit, am Desktop öffnet das Fenster quer mit 1280×720.
+- Am Desktop mit Maus und Tastatur: 1 bis 9 hebt eine Handkarte an, nochmal spielt sie. Q, W, E und R sind die Tricks, T tauscht den Trumpfbuben, Z dreht zu, Esc hebt die Auswahl auf, schließt ein Fenster oder führt ins Menü. Gedrückt halten löst nichts aus.
+- Beim Darüberfahren zeigen Gäste und Stamperl Name und Wirkung. Die Tasten stehen nur dort, wo es Maus und Tastatur gibt.
 
 ### Der Kiebitz
 
@@ -75,6 +77,7 @@ Ergänzt die Spielregeln aus der CLAUDE.md. Wo sich beide widersprechen, gilt di
 ### Verteilung
 
 - Web-Version über GitHub Pages, als PWA installierbar.
+- Ändert sich das Manifest, etwa die Ausrichtung, holt Android es laut [web.dev](https://web.dev/articles/manifest-updates) von selbst nach ein, zwei Tagen. Am iPhone muss die App laut [web.dev](https://web.dev/learn/pwa/update) neu zum Home-Bildschirm hinzugefügt werden.
 - Installer mit Tauri 2: `.exe`, `.deb`, `.dmg`, `.apk`, `.ipa`.
 - Jeder Push auf `main` testet, veröffentlicht Pages und ersetzt eine laufende Testversion unter Releases. Schlagen Tests fehl, erscheint nichts.
 - Die `.ipa` ist unsigniert und wird mit AltStore oder Sideloadly installiert (alle 7 Tage erneuern).

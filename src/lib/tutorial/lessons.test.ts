@@ -17,7 +17,7 @@ function options({ run, legal }: Game): Action[] {
   const list: Action[] = legal.map((c) => ({ type: 'play', card: c.id }))
   if (canSwapJack(run.round, 0)) list.push({ type: 'jack' })
   if (canClose(run.round, 0)) list.push({ type: 'close' })
-  if (canTrick(run, 'peek')) list.push({ type: 'peek' })
+  for (const type of ['peek', 'mirror'] as const) if (canTrick(run, type)) list.push({ type })
   for (const { id } of run.round.hands[0])
     for (const type of ['swap', 'ace'] as const) if (canTrick(run, type, id)) list.push({ type, card: id })
   return list
@@ -49,7 +49,7 @@ test('part 2 shows all three tricks and gets caught with the double ace', () => 
   expect(run.suspicion).toBe(peek + swap + ace + CONFIG.doubleAce)
   // the text says that this is exactly enough
   expect(run.over).toEqual({ reason: 'caught', by: 'doubleAce' })
-  expect(run.used).toEqual({ peek: 1, swap: 1, ace: 1 })
+  expect(run.used).toEqual({ peek: 1, swap: 1, ace: 1, mirror: 0 })
 })
 
 test('every step has a text in both languages', () => {

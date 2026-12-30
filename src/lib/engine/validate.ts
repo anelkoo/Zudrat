@@ -28,7 +28,7 @@ const among = <T>(all: readonly T[], some: readonly T[], what: string) => {
 
 /** Throws unless the state could have come out of step(). */
 export function assertValidRun(run: Run) {
-  const numbers = [run.rng.s, run.stage, run.money, ...run.match, run.suspicion, run.used.peek, run.used.swap, run.used.ace]
+  const numbers = [run.rng.s, run.stage, run.money, ...run.match, run.suspicion, run.used.peek, run.used.swap, run.used.ace, run.used.mirror]
   if (!numbers.every(Number.isInteger)) fail('number')
   if (run.stage < 1 || run.suspicion < 0 || run.suspicion > CONFIG.caughtAt || run.match.length !== 2) fail('range')
   if (![0, 1].includes(run.forehand) || typeof run.honest !== 'boolean') fail('run')
@@ -79,7 +79,7 @@ export function assertValidRun(run: Run) {
   if (!SUITS.includes(r.trump) || ![0, 1].includes(r.turn) || r.hands.length !== 2) fail('round')
   if (r.trumpCard && r.trumpCard.suit !== r.trump) fail('trump')
   if (r.tricks.some((t) => ![0, 1].includes(t.winner) || t.cards.length !== 2)) fail('tricks')
-  if (!Array.isArray(r.marriages) || !Array.isArray(r.peeked)) fail('lists')
+  if (!Array.isArray(r.marriages) || !Array.isArray(r.peeked) || !Array.isArray(r.spied)) fail('lists')
   if (r.closed && ![0, 1].includes(r.closed.by)) fail('closed')
   if (r.result && ![0, 1].includes(r.result.winner)) fail('result')
 

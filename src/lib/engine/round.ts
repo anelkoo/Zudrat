@@ -132,6 +132,8 @@ export interface Round {
   result: RoundResult | null
   /** Ids of stock cards the human has peeked at. */
   peeked: number[]
+  /** Ids of cards in the opponent's hand the human has seen in the mirror. */
+  spied: number[]
   /** The cards that vanished when an ace came out. */
   sleeve: Card[]
   /** Cards that are out of this round: burnt ones, and those a boss leaves out. */
@@ -166,6 +168,7 @@ export function dealFrom(deck: readonly Card[], forehand: Player, aces: Suit[] =
     closed: null,
     result: null,
     peeked: [],
+    spied: [],
     sleeve: [],
     ashes: [],
     aces,

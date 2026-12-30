@@ -95,7 +95,7 @@ export class Game {
 
     if (action.type === 'close') emit('close')
     else if (action.type === 'play') emit(trick ? 'trick' : 'play')
-    else if (action.type === 'peek' || action.type === 'swap' || action.type === 'ace') emit('cheat')
+    else if (action.type === 'peek' || action.type === 'swap' || action.type === 'ace' || action.type === 'mirror') emit('cheat')
     else if (action.type === 'drink') emit('drink')
     else if (action.type === 'stoss') emit('cheat')
     else if (action.type === 'way' || action.type === 'leavePack' || action.type === 'retire') return

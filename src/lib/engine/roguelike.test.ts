@@ -3,9 +3,10 @@ import { BOSS_RULES, BOSS_RULE_IDS, type BossRuleId } from './bosses.ts'
 import { simulate } from './bot.ts'
 import { CONFIG, targetFor } from './config.ts'
 import { canDrink } from './drinks.ts'
+import { interestOf } from './guests.ts'
 import { MEETING_IDS, PLACES, type PlaceId, WAY_IDS, answerBlock } from './ways.ts'
 import { PACK_IDS, openPack, packBlock } from './packs.ts'
-import { type Run, canRetire, dealRound, hardness, interest, newRun, startRun, step } from './run.ts'
+import { type Run, canRetire, dealRound, hardness, interest, newRun, startRun, step, sweepReward } from './run.ts'
 import { guestPrice, packPrice } from './shop.ts'
 import { LEVELS, LEVEL_IDS, type LevelId, STARTS, START_IDS, type StartId } from './starts.ts'
 import { id, table } from './testing.ts'
@@ -288,4 +289,23 @@ test('the same seed gives the same run, with its own opponents', () => {
   expect(play(12)).toEqual(play(12))
   expect(startRun(12, { mode: 'seed', cycle: ['sepp'] }).cycle).toHaveLength(29)
   expect(startRun(12, { mode: 'daily' }).foe).toBe(startRun(12, { mode: 'seed' }).foe)
+})
+
+describe('a won match without a game point for the opponent', () => {
+  const pays = (change: Partial<Run>) => {
+    const { round, ...rest } = newRun(5)
+    const run: Run = { ...rest, cycle: ['witch', 'baker', 'sepp'], match: [3, 0], ...change, round: { ...round, result: { winner: 0, points: 1, reason: 'target', money: 0 } } }
+    return step(run, { type: 'next' }).money
+  }
+  test('brings extra money, on top of the reward for a boss and before the interest', () => {
+    expect(pays({})).toBe(CONFIG.cleanSweep + interestOf(CONFIG.cleanSweep, 1 / CONFIG.interest.per, CONFIG.interest.max))
+    expect(pays({ match: [3, 1] })).toBe(0)
+    const boss = CONFIG.bossReward + CONFIG.cleanSweep
+    expect(pays({ stage: 3 })).toBe(boss + interestOf(boss, 1 / CONFIG.interest.per, CONFIG.interest.max))
+  })
+  test('is not possible against the farmer once he starts with a point', () => {
+    const run = step({ ...newRun(5), stage: 2, cycle: ['farmer'], match: [3, 1], round: { ...newRun(5).round, result: { winner: 0, points: 1, reason: 'target', money: 0 } } }, { type: 'next' })
+    expect(run).toMatchObject({ foe: 'farmer', match: [0, 1] })
+    expect(sweepReward({ ...run, match: [3, run.match[1]] })).toBe(0)
+  })
 })
