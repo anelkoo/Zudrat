@@ -98,6 +98,7 @@ Schummeln geht nur, wenn man selbst ausspielt, und vor der gespielten Karte. Jed
 - Kein Zufall: Die Kosten jedes Tricks stehen vor dem Einsatz am Button.
 - Formel: `Kosten × Aufmerksamkeit des Gegners` (1,0 in Stage 1, danach +0,12 pro Stage)
 - Pro ehrlich gespieltem Stich sinkt der Verdacht um 3. Ehrlich heißt: kein Trick seit dem letzten Stich.
+- Wer bei offenem Stock einen Stich ab 10 Punkten absichtlich hergibt, senkt den Verdacht zusätzlich um die halben Punkte im Stich.
 - Der Verdacht bleibt zwischen den Runden bestehen. Nach einem gewonnenen Match sinkt er um 30.
 
 ## Geld und Risiko

@@ -91,7 +91,7 @@ export interface Perk {
   target?: number
   /** Extra points for the opponent. */
   foeHead?: number
-  /** Honest tricks do not lower suspicion. */
+  /** Neither honest tricks nor gifts lower suspicion. */
   noCalm?: true
   noInterest?: true
   /** Added to what a won match takes from the suspicion. */

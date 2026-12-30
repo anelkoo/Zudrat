@@ -18,7 +18,7 @@ Ergänzt die Spielregeln aus der CLAUDE.md. Wo sich beide widersprechen, gilt di
 ### Verdacht
 
 - Aufmerksamkeit: 1,0 in Stage 1, danach +0,15 pro Stage. Gilt für alle Kosten, auch für die +35 beim doppelten Ass. Ergebnis auf ganze Zahlen gerundet.
-- Abbau: **3** pro ehrlichem Stich, −30 nach gewonnenem Match.
+- Abbau: **3** pro ehrlichem Stich, −30 nach gewonnenem Match. Dazu die halben Punkte eines absichtlich verschenkten Stichs (siehe REGELN.md).
 - Der Gegner reagiert ab 40, 70 und 90 mit Blicken und Sprüchen. Rein optisch, ohne Regelwirkung.
 
 ### Tricks

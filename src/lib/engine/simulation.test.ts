@@ -29,6 +29,13 @@ test('moderate cheating gets further than playing honestly, greed gets caught', 
   expect(greedy.caught).toBeGreaterThan(0.5)
 })
 
+test('giving tricks away gets greedy players caught less often', () => {
+  const greedy = average({ limit: Infinity })
+  const gifts = average({ limit: Infinity, gifts: 40 })
+  console.table({ greedy, gifts })
+  expect(gifts.caught).toBeLessThan(greedy.caught - 0.1)
+})
+
 test('shopping pays off, a strong table goes far but not on forever', () => {
   const none = average({ limit: 50 })
   const buying = average({ limit: 50, buys: true })

@@ -5,7 +5,7 @@
   import { type Card } from '../engine/cards.ts'
   import { isBossStage, isFinalStage } from '../engine/config.ts'
   import { canClose, canSwapJack, cardBlock, closePreview, marriageValue, multi, revealsTwin, score, stockSize, targetOf } from '../engine/round.ts'
-  import { type Action, payout } from '../engine/run.ts'
+  import { type Action, giftCalm, payout, step } from '../engine/run.ts'
   import { type DrinkId, canDrink, drinkNeedsCard } from '../engine/drinks.ts'
   import { type TrickKind, aceAlreadyPlayed, canTrick, sleeveAce, doubleAceCost, trickBlock, trickCost, wouldCatch } from '../engine/tricks.ts'
   import { type Texts } from '../i18n/de.ts'
@@ -103,6 +103,9 @@
     if (revealsTwin(round, card)) return t.hintDouble
     const points = marriageValue(round, 0, card)
     const finish = card.edition ? `${t.editions[card.edition].name}: ${t.editions[card.edition].text} ` : ''
+    // everything this trick does to suspicion, guests and the opponent's rule included
+    const calm = giftCalm(run, card) && run.suspicion - step(run, { type: 'play', card: card.id }).suspicion
+    if (calm > 0) return finish + t.hintGift(calm)
     return finish + (points ? t.hintMarriage(points) : t.hintPlay)
   })
 

@@ -24,6 +24,8 @@ export const CONFIG = {
   /** Everything gets this much more expensive per stage. */
   attentionPerStage: 0.12,
   honestTrick: 3,
+  /** Losing a trick on purpose calms by this share of its points, if it has at least that many. */
+  gift: { from: 10, share: 0.5 },
   matchWon: 30,
 
   /** Every third stage is a boss: the opponent's rule is one step harder. Every ninth is a final boss. */
