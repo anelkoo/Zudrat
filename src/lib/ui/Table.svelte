@@ -1,6 +1,7 @@
 <script lang="ts">
   import { flip } from 'svelte/animate'
   import { prefersReducedMotion } from 'svelte/motion'
+  import { MediaQuery } from 'svelte/reactivity'
   import { fly } from 'svelte/transition'
   import { type Card } from '../engine/cards.ts'
   import { isBossStage, isFinalStage } from '../engine/config.ts'
@@ -66,6 +67,11 @@
   let ms = $derived(prefersReducedMotion.current ? 0 : 220)
   // a finished trick slides over to whoever won it
   let sweep = $derived(round.tricks.at(-1)?.winner === 0 ? 260 : -260)
+  // the tutorial has no landscape layout yet
+  let wide = $derived(!onActed)
+  const landscape = new MediaQuery('orientation: landscape')
+  /** The opponent sits on top, or on the left in landscape. */
+  const from = (y: number) => (wide && landscape.current && y < 0 ? { x: y, duration: ms } : { y, duration: ms })
 
   $effect(() => {
     if (!game.event) return
@@ -170,7 +176,7 @@
   }
 </script>
 
-<div class="table" bind:this={root}>
+<div class={['table', { wide }]} bind:this={root}>
   <header>
     <dl>
       <div><dt>{t.stage}</dt><dd>{run.stage}</dd></div>
@@ -207,7 +213,7 @@
     </div>
     <div class="played">
       {#each onTable as { card, mine } (card.id)}
-        <div class={['slot', { mine }]} in:fly={{ y: mine ? 200 : -200, duration: ms }} out:fly={{ y: sweep, duration: ms }}><CardView {card} {t} /></div>
+        <div class={['slot', { mine }]} in:fly={from(mine ? 200 : -200)} out:fly={from(sweep)}><CardView {card} {t} /></div>
       {/each}
     </div>
     <ul class="notes" aria-live="polite">
@@ -807,5 +813,192 @@
   }
   .forbidden {
     filter: brightness(0.6) saturate(0.4);
+  }
+
+  /* opponent on the left, cloth and hand in the middle, everything to press on the right */
+  @media (orientation: landscape) {
+    .wide {
+      --side: clamp(160px, 24cqw, 340px);
+      --mid: (100cqw - 2 * var(--side));
+      /* the height has to fit the hand below the cloth, the width the stock and the peeked cards beside the played ones */
+      --card: min((100cqh - 150px) / 3.6, (var(--mid) - 32px) / 5.7, 192px);
+      --cw: round(down, var(--card), 4px);
+      --text: clamp(13px, 2.1cqh, 21px);
+      grid-template-columns: clamp(160px, 24%, 340px) minmax(0, 1fr) clamp(160px, 24%, 340px);
+      grid-template-rows: auto minmax(0, 1fr) auto auto;
+      padding-bottom: max(8px, env(safe-area-inset-bottom));
+    }
+    .wide header {
+      grid-column: 1 / -1;
+      padding-block: 0;
+    }
+    .wide dt {
+      font-size: max(12px, var(--text) * 0.85);
+    }
+    .wide dd {
+      font-size: max(18px, var(--text) * 1.2);
+    }
+
+    .wide .opponent {
+      grid-area: 2 / 1 / -1 / 2;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-content: start;
+      gap: 6px 8px;
+      padding: 8px 8px 0;
+    }
+    .wide .portrait {
+      grid-row: auto;
+      width: clamp(60px, min(18cqh, 9cqw), 116px);
+    }
+    .wide .foe,
+    .wide .backs {
+      order: 1;
+      grid-column: 1 / -1;
+      margin: 0;
+    }
+    .wide .foe {
+      font-size: calc(var(--text) * 0.93);
+    }
+    .wide .foe strong {
+      font-size: calc(var(--text) * 1.15);
+    }
+    .wide .quote {
+      padding: 4px 6px;
+      font-size: var(--text);
+    }
+    .wide .backs {
+      --cw: min(7cqh, (var(--side) - 40px) / 6);
+    }
+    .wide .seen {
+      --cw: min(12cqh, (var(--side) - 40px) / 6);
+    }
+
+    .wide .middle {
+      grid-area: 2 / 2;
+      margin: 0;
+      padding: 0 12px;
+      border: 4px solid var(--edge);
+    }
+    .wide .scores p {
+      font-size: var(--text);
+    }
+    .wide .scores strong {
+      font-size: calc(var(--text) * 1.4);
+    }
+    .wide .scores small {
+      font-size: var(--text);
+    }
+    .wide .stock {
+      height: calc(var(--cw) * 1.5 + var(--text) * 2.6 + 10px);
+    }
+    .wide .next {
+      --cw: calc(var(--card) / 2);
+    }
+    .wide .trump {
+      font-size: var(--text);
+    }
+
+    /* its parts go to the middle and to the right */
+    .wide .own,
+    .wide .moves {
+      display: contents;
+    }
+    .wide .hint {
+      grid-area: 3 / 2;
+      align-self: center;
+      min-height: 2.5em;
+      display: grid;
+      align-content: center;
+      padding: 2px 8px 0;
+      text-align: center;
+      font-size: var(--text);
+    }
+    .wide .hand {
+      --cw: min(var(--card), (var(--mid) - 16px) / var(--n) - 4px);
+      grid-area: 4 / 2;
+      gap: 4px;
+    }
+
+    .wide .cheating {
+      /* the toast belongs to the whole table here */
+      position: static;
+      grid-area: 2 / 3 / -1 / 4;
+      grid-template-columns: minmax(0, 1fr);
+      align-content: start;
+      row-gap: 6px;
+      padding: 8px 12px 0;
+    }
+    .wide :global(.toast) {
+      inset: auto calc(var(--side) + 12px) calc(var(--card) * 1.5 + 32px);
+    }
+    .wide .meter {
+      font-size: var(--text);
+    }
+    .wide .drink {
+      flex: 0 1 max(44px, 6cqh);
+      min-width: 0;
+    }
+    .wide .tricks {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 4px;
+      margin: 0;
+    }
+    .wide .trick {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      min-height: max(44px, 7cqh);
+      padding: 2px 6px;
+      text-align: left;
+      font-size: var(--text);
+    }
+    .wide .trick small {
+      flex: none;
+      font-size: inherit;
+    }
+    .wide .moves button {
+      grid-area: 4 / 3;
+      place-self: end;
+      width: calc(50% - 15px);
+      min-height: max(44px, 7cqh);
+      margin-inline: 12px;
+      padding: 2px 4px;
+      font-size: var(--text);
+    }
+    .wide .moves button:first-of-type {
+      justify-self: start;
+    }
+    .wide .moves button:only-of-type {
+      width: calc(100% - 24px);
+    }
+
+    /* room for the big portrait, twice its 116 dots */
+    @container (height >= 680px) {
+      .wide .opponent {
+        grid-template-columns: minmax(0, 1fr);
+        /* a new saying does not move the rest */
+        grid-template-rows: auto minmax(64px, auto);
+        padding: 16px 16px 0;
+      }
+      .wide .portrait {
+        justify-self: center;
+        width: min(232px, 100%);
+      }
+      .wide .quote {
+        padding: 8px 12px;
+        font-size: calc(var(--text) * 1.1);
+      }
+      .wide .cheating {
+        row-gap: 12px;
+        padding-top: 16px;
+      }
+      .wide .tricks {
+        gap: 8px;
+      }
+      .wide .trick {
+        padding-inline: 12px;
+      }
+    }
   }
 </style>
